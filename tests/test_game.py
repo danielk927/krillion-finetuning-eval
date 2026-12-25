@@ -65,8 +65,8 @@ def test_short_submission_never_fuzzy(answers):
 
 
 def test_short_key_never_fuzzy_target():
-    a = AnswerSet.from_rows([("Coke", "rare"), ("Selters", "krillion")])
-    m = a.match("Cokee")
+    a = AnswerSet.from_rows([("Pepsi", "rare"), ("Selters", "krillion")])
+    m = a.match("Pepsii")
     assert m.kind == "miss"
 
 
