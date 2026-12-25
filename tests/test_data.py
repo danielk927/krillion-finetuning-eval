@@ -13,9 +13,10 @@ ROBOTS = "User-agent: *\nAllow: /\nDisallow: /private/\nAllow: /private/open/\n"
 
 
 class FakeResponse:
-    def __init__(self, status: int, body: bytes = b""):
+    def __init__(self, status: int, body: bytes = b"", headers: dict[str, str] | None = None):
         self.status_code = status
         self.content = body
+        self.headers = headers or {}
 
 
 class FakeSession:
@@ -26,16 +27,19 @@ class FakeSession:
         self.calls: list[str] = []
         self.headers: dict[str, str] = {}
 
-    def get(self, url: str, timeout: float) -> FakeResponse:
+    def get(self, url: str, timeout: float, allow_redirects: bool = True) -> FakeResponse:
         self.calls.append(url)
-        return self.responses[url].pop(0)
+        response = self.responses[url].pop(0)
+        if allow_redirects and 300 <= response.status_code < 400:
+            return self.get(response.headers["Location"], timeout)  # what requests would do
+        return response
 
 
 class NoNetwork:
     def __init__(self):
         self.headers: dict[str, str] = {}
 
-    def get(self, url: str, timeout: float):
+    def get(self, url: str, timeout: float, allow_redirects: bool = True):
         raise AssertionError(f"network request attempted: {url}")
 
 
@@ -119,6 +123,23 @@ def test_fetcher_retries_non_200_then_gives_up(tmp_path):
     assert len(sleeps) >= len(session.calls)
 
 
+def test_fetcher_never_follows_redirects(tmp_path):
+    page = f"{kag.BASE}/answers/2026-10-13/"
+    target = "https://krillion.io/api/reveal"
+    session = FakeSession(
+        {
+            f"{kag.BASE}/robots.txt": [FakeResponse(200, ROBOTS.encode())],
+            page: [FakeResponse(301, headers={"Location": target})] * kag.ATTEMPTS,
+            target: [FakeResponse(200, b"must never be requested")],
+        }
+    )
+    fetcher = make_fetcher(tmp_path, session)
+    with pytest.raises(kag.FetchError, match="krillion.io"):
+        fetcher.get(page)
+    assert target not in session.calls
+    assert not kag.cache_path(tmp_path, page).exists()
+
+
 def test_cache_path_mirrors_url_path(tmp_path):
     assert kag.cache_path(tmp_path, f"{kag.BASE}/answers/2026-10-10/") == (
         tmp_path / "answers" / "2026-10-10" / "index.html.gz"
@@ -196,6 +217,58 @@ def kag_prompt_page(date: str, n: int) -> str:
     )
 
 
+INLINE_PAGE = (FIXTURES / "kag_prompt_inline.html").read_text()
+
+
+def test_parse_prompt_page_points_at_answer_data():
+    page = kag.parse_prompt_page(kag_prompt_page("2026-11-02", 1))
+    assert page["data_url"] == f"{VERSION_PATH}/p1.json"
+    assert (page["date"], page["prompt"], page["rows"]) == ("2026-11-02", "p1", None)
+
+
+def test_parse_prompt_page_reads_inline_answers():
+    page = kag.parse_prompt_page(INLINE_PAGE)
+    assert (page["date"], page["prompt"], page["data_url"]) == ("2026-11-02", "p3", None)
+    assert page["text"] == "Name a canal on Planet Zorb"
+    assert page["rows"] == [
+        ("Glimmer Cut", "deepcut", 85),
+        ("Old Zorb Ditch", "rare", 60),
+        ("Drainy", "unscored", None),
+        ("Big Canal", "plankton", 10),
+    ]
+
+
+@pytest.mark.parametrize(
+    "old, new",
+    [
+        ('data-total="4"', 'data-total="5"'),  # stated total disagrees with the rows
+        ('data-next-offset=""', 'data-next-offset="50"'),  # answers continue elsewhere
+        ('data-inline-answers="true" ', ""),  # neither inline answers nor a data URL
+        ('<span class="score score-rare">60', '<span class="score score-rare">85'),
+    ],
+)
+def test_parse_prompt_page_rejects_inconsistent_pages(old, new):
+    assert old in INLINE_PAGE
+    with pytest.raises(ValueError):
+        kag.parse_prompt_page(INLINE_PAGE.replace(old, new))
+
+
+def test_crawl_errors_name_url_and_cache_file(tmp_path):
+    path = "/answers/2026-11-02/p3/"
+    broken = INLINE_PAGE.replace('data-total="4"', 'data-total="5"')
+    session = FakeSession(
+        {
+            f"{kag.BASE}/robots.txt": [FakeResponse(200, ROBOTS.encode())],
+            kag.BASE + path: [FakeResponse(200, broken.encode())],
+        }
+    )
+    fetcher = make_fetcher(tmp_path, session)
+    with pytest.raises(kag.ParseError) as err:
+        kag.crawl_prompt(fetcher, "2026-11-02", 3, path)
+    assert kag.BASE + path in str(err.value)
+    assert str(kag.cache_path(tmp_path, kag.BASE + path)) in str(err.value)
+
+
 class FakeFetcher:
     def __init__(self, pages: dict[str, str]):
         self.pages = pages
@@ -210,6 +283,7 @@ def kag_site() -> dict[str, str]:
     date = "2026-11-02"
     p1 = f"/answers/{date}/p1-name-a-moon-of-the-planet-zorb/"
     p2 = f"/answers/{date}/p2/"
+    p3 = f"/answers/{date}/p3-name-a-canal-on-planet-zorb/"
     archive = (
         f'<p class="archive-yesterday"><a href="/answers/{date}/">Yesterday</a></p>'
         f'<a class="archive-card" href="/answers/{date}/"><span class="eyebrow">DIVE #110</span>'
@@ -221,6 +295,7 @@ def kag_site() -> dict[str, str]:
         f'<a class="all-answers" href="{p2}">View all</a></article>'
         f'<article class="prompt-card" id="p1"><h2><a href="{p1}">Moon</a></h2>'
         f'<a class="all-answers" href="{p1}">View all</a></article>'
+        f'<article class="prompt-card" id="p3"><h2><a href="{p3}">Canal</a></h2></article>'
         f'<a href="https://krillion.io/api/reveal?date={date}">official reveal</a>'
     )
     base = kag.BASE
@@ -229,6 +304,7 @@ def kag_site() -> dict[str, str]:
         f"{base}/answers/{date}/": dive,
         f"{base}{p1}": kag_prompt_page(date, 1),
         f"{base}{p2}": kag_prompt_page(date, 2),
+        f"{base}{p3}": INLINE_PAGE,
         f"{base}{VERSION_PATH}/p1.json": (FIXTURES / "kag_index_inline.json").read_text(),
         f"{base}{VERSION_PATH}/p2.json": (FIXTURES / "kag_index_chunked.json").read_text(),
         f"{base}{VERSION_PATH}/p2/0.json": (FIXTURES / "kag_chunk_0.json").read_text(),
@@ -242,6 +318,7 @@ def test_crawl_walks_archive_to_chunks():
     assert [(r["date"], r["dive"], r["position"]) for r in records] == [
         ("2026-11-02", 110, 1),
         ("2026-11-02", 110, 2),
+        ("2026-11-02", 110, 3),
     ]
     assert records[0]["text"] == "Name a moon of the planet Zorb"
     assert records[0]["rows"] == [
@@ -259,6 +336,13 @@ def test_crawl_walks_archive_to_chunks():
         ("Star Cake", "plankton"),
     ]
     assert records[1]["unscored"] == 1
+    assert records[2]["text"] == "Name a canal on Planet Zorb"
+    assert records[2]["rows"] == [
+        ("Glimmer Cut", "deepcut"),
+        ("Old Zorb Ditch", "rare"),
+        ("Big Canal", "plankton"),
+    ]
+    assert records[2]["unscored"] == 1
     assert not any("krillion.io" in url for url in fetcher.requested)
 
 
@@ -459,10 +543,18 @@ def test_build_writes_dataset_and_crosscheck(tmp_path):
     report = build.build(root, src, FakeFetcher(kag_site()), log=lambda *a, **k: None)
     prompts = pd.read_parquet(root / "data" / "prompts.parquet")
     answers = pd.read_parquet(root / "data" / "answers.parquet")
-    assert prompts["prompt_id"].tolist() == ["2026-08-03_p1", "2026-11-02_p1", "2026-11-02_p2"]
-    assert prompts["source"].tolist() == ["wordanswer", "kag", "kag"]
-    assert len(answers) == prompts["n_answers"].sum() == 5 + 4 + 5
+    assert prompts["prompt_id"].tolist() == [
+        "2026-08-03_p1",
+        "2026-11-02_p1",
+        "2026-11-02_p2",
+        "2026-11-02_p3",
+    ]
+    assert prompts["source"].tolist() == ["wordanswer", "kag", "kag", "kag"]
+    assert len(answers) == prompts["n_answers"].sum() == 5 + 4 + 5 + 3
     assert (root / "data" / "raw" / "wordanswer" / f"krillion-answers__{date}__m.html.gz").exists()
     assert json.loads((root / "results" / "crosscheck.json").read_text()) == report
-    assert report["dataset"]["kag_unscored_answers_dropped"] == 1
-    assert report["dataset"]["kag_prompts_with_unscored"] == {"2026-11-02_p2": 1}
+    assert report["dataset"]["kag_unscored_answers_dropped"] == 2
+    assert report["dataset"]["kag_prompts_with_unscored"] == {
+        "2026-11-02_p2": 1,
+        "2026-11-02_p3": 1,
+    }
