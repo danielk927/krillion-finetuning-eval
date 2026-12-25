@@ -6,6 +6,9 @@ import unicodedata
 MAX_ANSWER_CHARS = 256
 
 _APOSTROPHES = str.maketrans("", "", "'’‘ʻ")
+_LETTER_FOLDS = str.maketrans(
+    {"ł": "l", "ø": "o", "ß": "ss", "æ": "ae", "œ": "oe", "đ": "d", "ð": "d", "þ": "th"}
+)
 _NON_ALNUM = re.compile(r"[^0-9a-z]+")
 _ARTICLE = re.compile(r"^(?:the|a|an) (?=\S)")
 
@@ -19,7 +22,7 @@ def normalize(text: str) -> str:
     """Fold accents and case, turn punctuation into spaces and drop a leading article."""
     decomposed = unicodedata.normalize("NFKD", text)
     folded = "".join(c for c in decomposed if not unicodedata.combining(c)).lower()
-    folded = folded.translate(_APOSTROPHES).replace("&", " and ")
+    folded = folded.translate(_LETTER_FOLDS).translate(_APOSTROPHES).replace("&", " and ")
     collapsed = _NON_ALNUM.sub(" ", folded).strip()
     return _ARTICLE.sub("", collapsed)
 

@@ -41,3 +41,17 @@ def test_clean_output_unclosed_think():
 def test_clean_output_stable_stripping():
     assert clean_output("**Answer: Selters**.") == "Selters"
     assert clean_output("Final answer: `Selters`!") == "Selters"
+
+
+def test_normalize_folds_undecomposable_letters():
+    pairs = [
+        ("Łódź", "Lodz"),
+        ("Søren", "Soren"),
+        ("Straße", "Strasse"),
+        ("Æther", "Aether"),
+        ("Đà Nẵng", "Da Nang"),
+        ("Œuvre", "Oeuvre"),
+        ("Þór", "Thor"),
+    ]
+    for accented, plain in pairs:
+        assert normalize(accented) == normalize(plain), accented
