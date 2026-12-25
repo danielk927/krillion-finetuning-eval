@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "date": "2026-11-02",
+  "version": "2026-11-02:0123456789abcdef",
+  "prompt": {"id": "p1", "text": "Name a moon of the planet Zorb"},
+  "count": 4,
+  "answers": [
+    {"answer": "Quillon", "tier": "krillion", "score": 100},
+    {"answer": "Brask", "tier": "deepcut", "score": 85},
+    {"answer": "Velmora", "tier": "rare", "score": 60},
+    {"answer": "Tump", "tier": "plankton", "score": 10}
+  ]
+}

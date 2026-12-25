@@ -1,0 +1,11 @@
+{
+  "schema": 2,
+  "date": "2026-11-02",
+  "version": "2026-11-02:0123456789abcdef",
+  "prompt": {"id": "p2", "text": "Name a dessert served on Glimmer Station"},
+  "count": 6,
+  "chunks": [
+    {"url": "/answer-data/2026-11-02/0123456789abcdef/p2/0.json", "count": 3},
+    {"url": "/answer-data/2026-11-02/0123456789abcdef/p2/1.json", "count": 3}
+  ]
+}

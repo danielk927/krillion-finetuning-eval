@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "date": "2026-11-02",
+  "version": "2026-11-02:0123456789abcdef",
+  "prompt": {"id": "p2", "text": "Name a dessert served on Glimmer Station"},
+  "count": 3,
+  "answers": [
+    {"answer": "Frostwhip Torte", "tier": "deepcut", "score": 85},
+    {"answer": "Nebula Flan", "tier": "rare", "score": 60},
+    {"answer": "Comet Crumble", "tier": "schooler", "score": 30}
+  ]
+}
