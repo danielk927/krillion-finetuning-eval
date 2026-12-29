@@ -1,5 +1,6 @@
 """The model side of play: the policy interface and the MLX implementation."""
 
+from contextlib import closing
 from dataclasses import dataclass
 from os.path import commonprefix
 from typing import Protocol
@@ -78,22 +79,23 @@ class MLXPolicy:
         self.model(mx.array([prompts[0][:shared]]), cache=cache)
         mx.eval([c.state for c in cache])
         # mlx_lm's default batch sizes: larger ones gained little and used much more memory.
-        generator = BatchGenerator(
-            self.model,
-            max_tokens=self.max_tokens,
-            stop_tokens=[[t] for t in self.tokenizer.eos_token_ids],
-            sampler=self._sampler,
-        )
-        # Merging a batch copies the cache, so every sequence can share this one.
-        uids = generator.insert([p[shared:] for p in prompts], caches=[cache] * len(prompts))
-        tokens = {uid: [] for uid in uids}
-        reasons = {}
-        while responses := generator.next_generated():
-            for r in responses:
-                tokens[r.uid].append(r.token)
-                if r.finish_reason is not None:
-                    reasons[r.uid] = r.finish_reason
-        generator.close()
+        with closing(
+            BatchGenerator(
+                self.model,
+                max_tokens=self.max_tokens,
+                stop_tokens=[[t] for t in self.tokenizer.eos_token_ids],
+                sampler=self._sampler,
+            )
+        ) as generator:
+            # Merging a batch copies the cache, so every sequence can share this one.
+            uids = generator.insert([p[shared:] for p in prompts], caches=[cache] * len(prompts))
+            tokens = {uid: [] for uid in uids}
+            reasons = {}
+            while responses := generator.next_generated():
+                for r in responses:
+                    tokens[r.uid].append(r.token)
+                    if r.finish_reason is not None:
+                        reasons[r.uid] = r.finish_reason
         return [self._generation(tokens[uid], reasons[uid]) for uid in uids]
 
     def _generation(self, token_ids: list[int], finish_reason: str) -> Generation:
