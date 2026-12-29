@@ -56,46 +56,102 @@ def lora_model():
     return model
 
 
-def test_batch_shifts_targets_and_masks_answers():
-    inputs, targets, mask, start = build_batch([([5, 6, 7], [8, 2]), ([5, 6], [9, 10, 11, 2])])
-    assert inputs.tolist() == [[5, 6, 7, 8, 2], [5, 6, 9, 10, 11]]
-    assert targets.tolist() == [[6, 7, 8, 2, 0], [6, 9, 10, 11, 2]]
-    assert mask.tolist() == [[0, 0, 1, 1, 0], [0, 1, 1, 1, 1]]
-    assert start == 1
+def test_batch_shifts_targets_and_locates_answers():
+    batch = build_batch([([5, 6, 7], [8, 2]), ([5, 6], [9, 10, 11, 2])])
+    assert batch.inputs.tolist() == [[5, 6, 7, 8, 2], [5, 6, 9, 10, 11]]
+    assert batch.targets.tolist() == [[6, 7, 8, 2, 0], [6, 9, 10, 11, 2]]
+    assert batch.mask.tolist() == [[0, 0, 1, 1, 0], [0, 1, 1, 1, 1]]
+    assert batch.rows.tolist() == [0, 0, 1, 1, 1, 1]
+    assert batch.positions.tolist() == [2, 3, 1, 2, 3, 4]
 
 
 @pytest.mark.parametrize("tied", [True, False])
 def test_logprobs_equal_full_logits(tied):
     model = tiny_model(tied)
     batch = build_batch(PAIRS)
-    got = answer_logprobs(model, *batch)
+    got = answer_logprobs(model, batch)
     full = nn.log_softmax(model(batch.inputs).astype(mx.float32), axis=-1)
-    expected = mx.take_along_axis(full, batch.targets[..., None], axis=-1).squeeze(-1) * batch.mask
+    full = mx.take_along_axis(full, batch.targets[..., None], axis=-1).squeeze(-1)
+    expected = np.array(full)[np.array(batch.mask) == 1]
     assert got.dtype == mx.float32
-    np.testing.assert_allclose(got, expected[:, batch.start :], atol=1e-4)
-    assert mx.all(expected[:, : batch.start] == 0)
-    n_tokens = sum(len(answer) for _, answer in PAIRS)
-    np.testing.assert_allclose(answer_loss(model, *batch), -expected.sum() / n_tokens, rtol=1e-4)
+    np.testing.assert_allclose(got, expected, atol=1e-4)
+    np.testing.assert_allclose(answer_loss(model, batch), -expected.mean(), rtol=1e-4)
+
+
+@pytest.mark.parametrize("tied", [True, False])
+def test_head_gets_only_answer_positions(tied, monkeypatch):
+    model = tiny_model(tied)
+    # A first try next to a long retry: the first try's answer ends before the retry's begins.
+    batch = build_batch([([5, 6], [7, 2]), ([5] * 20, [8, 9, 2])])
+    shapes = []
+
+    def record(cls, name):
+        original = getattr(cls, name)
+
+        def wrapper(self, x):
+            shapes.append(x.shape)
+            return original(self, x)
+
+        monkeypatch.setattr(cls, name, wrapper)
+
+    if tied:
+        record(nn.Embedding, "as_linear")
+    else:
+
+        class Head(nn.Linear):
+            pass
+
+        record(Head, "__call__")
+        head = Head(64, 50, bias=False)
+        head.weight = model.language_model.lm_head.weight
+        model.language_model.lm_head = head
+
+    attach_lora(model)
+    model.train()
+    nn.value_and_grad(model, answer_loss)(model, batch)
+    assert shapes == [(int(batch.mask.sum()), 64)] == [(5, 64)]
+
+
+def test_rows_weight_tokens_by_sequence():
+    """The way GRPO applies one advantage per sequence, inside value_and_grad."""
+    model = lora_model()
+    model.train()
+    batch = build_batch(PAIRS)
+    advantages = mx.array([1.0, 0.0, 0.0])
+
+    def loss(model, batch):
+        return -(advantages[batch.rows] * answer_logprobs(model, batch)).sum()
+
+    value, grads = nn.value_and_grad(model, loss)(model, batch)
+    alone = build_batch(PAIRS[:1])
+    expected, expected_grads = nn.value_and_grad(
+        model, lambda model, batch: -answer_logprobs(model, batch).sum()
+    )(model, alone)
+    np.testing.assert_allclose(value, expected, rtol=1e-4)
+    for (name, grad), (_, other) in zip(
+        tree_flatten(grads), tree_flatten(expected_grads), strict=True
+    ):
+        scale = mx.abs(other).max().item()
+        np.testing.assert_allclose(grad, other, atol=1e-3 * scale, err_msg=name)
 
 
 def test_padding_does_not_change_logprobs():
     model = tiny_model()
     batch = build_batch(PAIRS)
-    together = answer_logprobs(model, *batch)
+    together = np.array(answer_logprobs(model, batch))
     for i, pair in enumerate(PAIRS):
-        alone = answer_logprobs(model, *build_batch([pair]))[0]
-        first = len(pair[0]) - 1 - batch.start
-        np.testing.assert_allclose(together[i, first : first + len(pair[1])], alone, atol=1e-4)
+        alone = answer_logprobs(model, build_batch([pair]))
+        np.testing.assert_allclose(together[np.array(batch.rows) == i], alone, atol=1e-4)
 
 
 def test_training_mode_matches_eval_mode_and_reference_gradients(monkeypatch):
     model = lora_model()
     batch = build_batch(PAIRS)
-    evaluated = answer_logprobs(model, *batch)
+    evaluated = answer_logprobs(model, batch)
     model.train()
-    np.testing.assert_allclose(answer_logprobs(model, *batch), evaluated, atol=1e-4)
+    np.testing.assert_allclose(answer_logprobs(model, batch), evaluated, atol=1e-4)
 
-    grads = dict(tree_flatten(nn.value_and_grad(model, answer_loss)(model, *batch)[1]))
+    grads = dict(tree_flatten(nn.value_and_grad(model, answer_loss)(model, batch)[1]))
     mx.eval(grads)
 
     def reference(q, k, v, g, beta, state, mask):
@@ -110,7 +166,7 @@ def test_training_mode_matches_eval_mode_and_reference_gradients(monkeypatch):
         return mx.stack(ys, axis=1), state
 
     monkeypatch.setattr(gated_delta, "gated_delta_ops", reference)
-    expected = dict(tree_flatten(nn.value_and_grad(model, answer_loss)(model, *batch)[1]))
+    expected = dict(tree_flatten(nn.value_and_grad(model, answer_loss)(model, batch)[1]))
     assert grads.keys() == expected.keys()
     for name, grad in grads.items():
         scale = mx.abs(expected[name]).max().item()
@@ -121,8 +177,8 @@ def test_training_mode_matches_eval_mode_and_reference_gradients(monkeypatch):
 def test_adapter_round_trip(tmp_path):
     model = lora_model()
     batch = build_batch(PAIRS)
-    base = answer_logprobs(tiny_model(), *batch)
-    tuned = answer_logprobs(model, *batch)
+    base = answer_logprobs(tiny_model(), batch)
+    tuned = answer_logprobs(model, batch)
     assert mx.abs(tuned - base).max() > 1e-3
 
     save_adapter(model, tmp_path / "adapter")
@@ -135,7 +191,7 @@ def test_adapter_round_trip(tmp_path):
     assert "linear_attn.in_proj_qkv" in config["lora_parameters"]["keys"]
     # The function mlx_lm.load(adapter_path=...) uses.
     loaded = load_adapters(tiny_model(), str(tmp_path / "adapter"))
-    assert mx.array_equal(answer_logprobs(loaded, *batch), tuned)
+    assert mx.array_equal(answer_logprobs(loaded, batch), tuned)
 
 
 def test_only_lora_weights_are_trainable():

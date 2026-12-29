@@ -13,7 +13,9 @@ from mlx_lm.tuner.utils import linear_to_lora_layers
 
 # In training mode mlx-lm runs Qwen3.5's linear attention as a Python loop over tokens, because
 # its own Metal kernel has no gradient. The loop needs about 2 GB per sequence and layer. MLX's
-# built-in version of the same recurrence has a fast gradient. Inference is not affected.
+# built-in version of the same recurrence has a fast gradient. Inference on the GPU keeps using
+# mlx-lm's kernel. Inference on the CPU also goes through this function, and there the outputs at
+# masked (padding) positions differ: zero here, not zero in mlx-lm's loop.
 gated_delta.gated_delta_ops = mx.fast.gated_delta_update
 
 # The large projections of both attention types and the MLP. The linear-attention decay and
@@ -57,14 +59,22 @@ def save_adapter(model: nn.Module, path: str | Path) -> None:
 
 
 class Batch(NamedTuple):
+    """Right-padded sequences, plus where their answer tokens are.
+
+    `rows` and `positions` list the answer tokens sequence by sequence, in order: token i is
+    predicted at inputs[rows[i], positions[i]]. A value per sequence, such as an advantage,
+    becomes a value per answer token with `values[batch.rows]`.
+    """
+
     inputs: mx.array
     targets: mx.array  # inputs shifted by one
     mask: mx.array  # 1 where the target is an answer token
-    start: int  # first position where any answer token is predicted
+    rows: mx.array
+    positions: mx.array
 
 
 def build_batch(pairs: list[tuple[list[int], list[int]]]) -> Batch:
-    """Right-padded batch of (prompt_ids, answer_ids).
+    """Batch of (prompt_ids, answer_ids).
 
     prompt_ids come from `encode_state` and answer_ids end with the stop token. Both attention
     types only look back, so the padding does not affect the real tokens.
@@ -76,27 +86,23 @@ def build_batch(pairs: list[tuple[list[int], list[int]]]) -> Batch:
         end = len(prompt) + len(answer)
         tokens[i, :end] = prompt + answer
         mask[i, len(prompt) - 1 : end - 1] = 1
-    start = min(len(prompt) for prompt, _ in pairs) - 1
-    return Batch(mx.array(tokens[:, :-1]), mx.array(tokens[:, 1:]), mx.array(mask), start)
+    rows, positions = np.nonzero(mask)
+    return Batch(*map(mx.array, (tokens[:, :-1], tokens[:, 1:], mask, rows, positions)))
 
 
-def answer_logprobs(
-    model: nn.Module, inputs: mx.array, targets: mx.array, mask: mx.array, start: int
-) -> mx.array:
-    """Log-prob of each target token from `start` on, shape [batch, length - start].
+def answer_logprobs(model: nn.Module, batch: Batch) -> mx.array:
+    """Log-prob of every answer token, as a flat vector in the order of `batch.rows`.
 
-    Zero outside the answers. Vocabulary logits are computed only from `start` on: over whole
-    sequences they would take about 1 MB per token.
+    Only the hidden states that predict an answer token reach the vocabulary head: logits take
+    about 1 MB per position.
     """
     lm = getattr(model, "language_model", model)
-    hidden = lm.model(inputs)[:, start:]
+    hidden = lm.model(batch.inputs)[batch.rows, batch.positions]
     head = lm.lm_head if "lm_head" in lm else lm.model.embed_tokens.as_linear
     logits = head(hidden).astype(mx.float32)
-    return -mx.fast.cross_entropy(logits, targets[:, start:]) * mask[:, start:]
+    return -mx.fast.cross_entropy(logits, batch.targets[batch.rows, batch.positions])
 
 
-def answer_loss(
-    model: nn.Module, inputs: mx.array, targets: mx.array, mask: mx.array, start: int
-) -> mx.array:
+def answer_loss(model: nn.Module, batch: Batch) -> mx.array:
     """Mean negative log-likelihood per answer token."""
-    return -answer_logprobs(model, inputs, targets, mask, start).sum() / mask.sum()
+    return -answer_logprobs(model, batch).mean()

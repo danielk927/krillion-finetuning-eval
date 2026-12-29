@@ -54,11 +54,11 @@ def main() -> None:
     print(f"batch: {BATCH} sequences of up to {longest} tokens, {n_tokens} answer tokens")
 
     attach_lora(model)
-    evaluated = [answer_logprobs(model, *batch) for batch in batches]
+    evaluated = [answer_logprobs(model, batch) for batch in batches]
     mx.eval(evaluated)
     model.train()
     difference = max(
-        mx.abs(answer_logprobs(model, *batch) - e).max().item()
+        mx.abs(answer_logprobs(model, batch) - e).max().item()
         for batch, e in zip(batches, evaluated, strict=True)
     )
     print(f"max log-prob difference, training vs eval mode: {difference:.4f}")
@@ -73,7 +73,7 @@ def main() -> None:
         loss, grads = 0.0, None
         for batch in batches:
             share = batch.mask.sum() / n_tokens
-            part = tree_map(lambda x, share=share: x * share, loss_and_grad(model, *batch))
+            part = tree_map(lambda x, share=share: x * share, loss_and_grad(model, batch))
             loss += part[0]
             grads = part[1] if grads is None else tree_map(mx.add, grads, part[1])
             mx.eval(loss, grads)
