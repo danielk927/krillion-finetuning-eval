@@ -136,6 +136,23 @@ def adapter_disabled(model: nn.Module):
             layer.scale = scale
 
 
+def reference_logprobs(model: nn.Module, batch: Batch) -> mx.array:
+    """Answer log-probs with the adapter off, computed the way the gradient pass computes them.
+
+    MLX runs other kernels while it traces a gradient, which in bf16 moves log-probs by a few
+    hundredths. So this traces a gradient too, but drops it before anything is evaluated.
+    """
+
+    def total(model):
+        logprobs = answer_logprobs(model, batch)
+        return logprobs.sum(), logprobs
+
+    with adapter_disabled(model):
+        reference = nn.value_and_grad(model, total)(model)[0][1]
+        mx.eval(reference)
+    return reference
+
+
 def grpo_loss(
     model: nn.Module, batch: Batch, reference: mx.array, advantages: mx.array, counts: mx.array
 ) -> tuple[mx.array, mx.array]:
@@ -162,11 +179,8 @@ def loss_and_gradients(model: nn.Module, sequences: list[Sequence]) -> tuple[mx.
         for i in range(0, len(ordered), MICRO_BATCH):
             chunk = ordered[i : i + MICRO_BATCH]
             batch = build_batch([(s.prompt_ids, s.answer_ids) for s in chunk])
-            # Same batch and mode as the policy's own pass, so that rounding which depends on
-            # the batch does not show up as KL.
-            with adapter_disabled(model):
-                reference = answer_logprobs(model, batch)
-                mx.eval(reference)
+            # On the policy's own batch, so that rounding which depends on it is not seen as KL.
+            reference = reference_logprobs(model, batch)
             advantages = mx.array([s.advantage for s in chunk])
             counts = mx.array([s.count for s in chunk])
             yield (batch, reference, advantages, counts), 1 / n_tokens
