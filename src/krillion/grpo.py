@@ -1,21 +1,44 @@
 """GRPO on whole multi-try episodes: the reward is the points an episode locks in."""
 
+import json
+import math
+import os
+import time
 from contextlib import contextmanager
+from pathlib import Path
 from typing import NamedTuple
 
 import mlx.core as mx
 import numpy as np
-from mlx import nn
+import pandas as pd
+from mlx import nn, optimizers
 from mlx_lm.tuner.lora import LoRALinear
 
-from krillion.game import K
-from krillion.lora import Batch, accumulate_gradients, answer_logprobs, build_batch
+from krillion.checkpoint import CHECKPOINT_FILE, load_checkpoint, restore_mlx_rng, save_checkpoint
+from krillion.game import AnswerSet, K
+from krillion.lora import (
+    Batch,
+    accumulate_gradients,
+    answer_logprobs,
+    attach_lora,
+    build_batch,
+    save_adapter,
+)
+from krillion.metrics import summarize
+from krillion.play import play
 from krillion.policy import Generation, MLXPolicy, encode_state
 from krillion.records import EpisodeRecord
 from krillion.text import normalize
 
+PROMPTS = 8
+EPISODES = 8
 BETA = 0.04
+MAX_GRAD_NORM = 1.0
 MICRO_BATCH = 4
+EVAL_EVERY = 25
+PATIENCE = 3  # evals in a row without a new best
+DIVERSITY_WINDOW = 25  # steps
+MIN_DISTINCT = 2
 
 
 class RecordingPolicy:
@@ -120,7 +143,7 @@ def grpo_loss(
     logprobs = answer_logprobs(model, batch)
     d = reference - logprobs
     pg = -(advantages[batch.rows] * logprobs).sum()
-    kl = (counts[batch.rows] * (mx.exp(d) - d - 1)).sum()
+    kl = (counts[batch.rows] * (mx.expm1(d) - d)).sum()
     return pg + BETA * kl, mx.stack([pg, kl])
 
 
@@ -149,3 +172,142 @@ def loss_and_gradients(model: nn.Module, sequences: list[Sequence]) -> tuple[mx.
             yield (batch, reference, advantages, counts), 1 / n_tokens
 
     return accumulate_gradients(parts_and_grad, model, micro_batches())
+
+
+def stop_reason(
+    step: int, max_steps: int, evals_without_best: int, diversity: list[float]
+) -> str | None:
+    """The rule that ends training after this step, if any. `diversity` has a value per step."""
+    recent = diversity[-DIVERSITY_WINDOW:]
+    if len(recent) == DIVERSITY_WINDOW and sum(recent) / len(recent) < MIN_DISTINCT:
+        return "diversity_collapse"
+    if evals_without_best >= PATIENCE:
+        return "no_improvement"
+    if step >= max_steps:
+        return "max_steps"
+    return None
+
+
+def train_step(
+    model: nn.Module,
+    policy: MLXPolicy,
+    optimizer: optimizers.Optimizer,
+    prompts: pd.DataFrame,
+    answer_sets: dict[str, AnswerSet],
+) -> dict:
+    """Sample one batch of episodes, update the adapter on it and return the step's metrics."""
+    start = time.perf_counter()
+    model.eval()
+    recorder = RecordingPolicy(policy)
+    records = play(recorder, prompts, answer_sets, n_episodes=EPISODES)
+    mx.clear_cache()
+    sampled = time.perf_counter()
+
+    rewards = np.array([r.points / 100 for r in records]).reshape(-1, EPISODES)
+    advantages = group_advantages(rewards)
+    generations = align_generations(records, recorder.generations)
+    sequences = merge_sequences(policy.tokenizer, records, generations, advantages)
+    pg_loss = kl = grad_norm = None
+    if sequences:
+        model.train()
+        losses, grads = loss_and_gradients(model, sequences)
+        grads, norm = optimizers.clip_grad_norm(grads, MAX_GRAD_NORM)
+        optimizer.update(model, grads)
+        mx.eval(model.trainable_parameters(), optimizer.state)
+        (pg_loss, kl), grad_norm = losses.tolist(), norm.item()
+
+    summary = summarize(records)
+    return {
+        "mean_reward": float(rewards.mean()),
+        "mean_points": summary["mean_points"],
+        "none_accepted_rate": summary["none_accepted_rate"],
+        "mean_tries": summary["mean_tries"],
+        "distinct_first_tries": distinct_first_tries(records, EPISODES),
+        "skipped_groups": int((~advantages.any(axis=1)).sum()),
+        "sequences": sum(s.count for s in sequences),
+        "merged_sequences": len(sequences),
+        "kl": kl,
+        "pg_loss": pg_loss,
+        "grad_norm": grad_norm,
+        "sample_seconds": round(sampled - start, 2),
+        "train_seconds": round(time.perf_counter() - sampled, 2),
+        "peak_gb": round(mx.get_peak_memory() / 1e9, 2),
+    }
+
+
+def train(
+    model: nn.Module,
+    tokenizer,
+    train_split: tuple[pd.DataFrame, dict[str, AnswerSet]],
+    val_split: tuple[pd.DataFrame, dict[str, AnswerSet]],
+    out: Path,
+    seed: int,
+    lr: float,
+    max_steps: int,
+) -> None:
+    """Train a fresh adapter on the model, or continue from the checkpoint in `out`."""
+    out.mkdir(parents=True, exist_ok=True)
+    checkpoint, log_path = out / "checkpoint", out / "log.jsonl"
+    mx.random.seed(seed)
+    rng = np.random.default_rng(seed)
+    attach_lora(model)
+    optimizer = optimizers.Adam(learning_rate=lr)
+    policy = MLXPolicy.from_loaded(model, tokenizer, temp=1.0)
+    greedy = MLXPolicy.from_loaded(model, tokenizer)
+    prompts, answer_sets = train_split
+    best_val, evals_without_best, diversity = -math.inf, 0, []
+
+    def write(row: dict) -> None:
+        line = json.dumps(row)
+        log.write(line + "\n")
+        log.flush()
+        print(line, flush=True)
+
+    def evaluate_and_save(step: int) -> None:
+        nonlocal best_val, evals_without_best
+        model.eval()
+        val = summarize(play(greedy, *val_split))
+        mx.clear_cache()
+        write({"step": step, "val": val})
+        if val["dive_score"] > best_val:
+            best_val, evals_without_best = val["dive_score"], 0
+            save_adapter(model, out / "best_adapter")
+        else:
+            evals_without_best += 1
+        os.fsync(log.fileno())
+        state = {
+            "mlx": mx.random.state[0],
+            "numpy": rng.bit_generator.state,
+            "best_val": best_val,
+            "evals_without_best": evals_without_best,
+            "diversity": diversity,
+            "log_bytes": log_path.stat().st_size,
+        }
+        save_checkpoint(checkpoint, step, model.trainable_parameters(), optimizer.state, state)
+
+    resuming = (checkpoint / CHECKPOINT_FILE).exists()
+    if resuming:
+        step, adapter, optimizer.state, state = load_checkpoint(checkpoint)
+        model.update(adapter)
+        restore_mlx_rng(state["mlx"])
+        rng.bit_generator.state = state["numpy"]
+        best_val, evals_without_best = state["best_val"], state["evals_without_best"]
+        diversity = state["diversity"]
+        # Remove lines logged after the checkpoint before replaying those steps.
+        os.truncate(log_path, state["log_bytes"])
+        print(f"resuming from checkpoint at step {step}", flush=True)
+
+    with log_path.open("a" if resuming else "w", encoding="utf-8") as log:
+        if not resuming:
+            step = 0
+            evaluate_and_save(step)
+        while not (reason := stop_reason(step, max_steps, evals_without_best, diversity)):
+            step += 1
+            chosen = prompts.iloc[rng.choice(len(prompts), PROMPTS, replace=False)]
+            metrics = train_step(model, policy, optimizer, chosen, answer_sets)
+            diversity.append(metrics["distinct_first_tries"])
+            write({"step": step, **metrics})
+            stopping = stop_reason(step, max_steps, evals_without_best, diversity)
+            if step % EVAL_EVERY == 0 or stopping:
+                evaluate_and_save(step)
+        write({"step": step, "stopped": reason})
