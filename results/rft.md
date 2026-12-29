@@ -29,6 +29,34 @@ Round 3 scores 8.0 points below round 2 (-40.7 to +25.7), so the rounds stop the
 **Round 2 is the chosen adapter** and the starting point for GRPO.
 It was picked as the best of three rounds on the same 105 prompts, so its score is probably somewhat optimistic.
 
+## Seed 1
+
+The chosen recipe is two rounds, so seeds 1 and 2 stop after round 2.
+
+| | Base | Round 1 | Round 2 |
+|---|---|---|---|
+| Dive score | 99.7 | 202.7 | **212.3** |
+| Gain over base (95% interval) | | +103.0 (+69.0 to +138.3) | +112.7 (+76.7 to +149.3) |
+| Dive score without correction-based points | 99.0 | 190.7 | 198.7 |
+| Dive score without any indirect accepts | 93.3 | 186.7 | 190.7 |
+| Score on try 1 only (per prompt) | 13.6 | 24.0 | 26.0 |
+| Low tier locked in | 86.7% | 61.9% | 47.6% |
+| Nothing accepted | 10.5% | 13.3% | 20.0% |
+| Mean tries | 1.49 | 1.70 | 1.94 |
+| Accepts through a correction or plural variant | 2.1% | 4.4% | 6.0% |
+
+### Reward-hacking guardrail: tripped, investigated, continued
+
+The share of indirect accepts more than doubled from the base model's 2.1% in both rounds, which the spec says to investigate.
+
+- The counts are small: 2 of 94 accepts for the base model, 4 of 91 after round 1 and 5 of 84 after round 2.
+- On the 10,048 sampled training episodes the share fell, from 3.9% (base model) to 2.9% (round 1 model), and spelling corrections fell from 126 to 14.
+- Without any indirect accepts, round 2 still beats the base model by 97.3 (+62.3 to +131.7).
+
+So there is no sign that the model is learning to use the matcher.
+The matches themselves are a problem, though: all three of round 2's corrections on validation are wrong and worth 60 to 85 points ("Battlefield" to "Battlefield V", "Battlefield" to "Battlefield 2" and "The Rescuers" to "Rescues").
+The score without correction-based points is therefore the fairer number for this seed.
+
 ## Spot check of indirect accepts (spec section 12)
 
 The spec samples 50 answers accepted through a correction or plural variant, and fails the stage if more than 5 clearly name a different thing.
@@ -52,6 +80,12 @@ On validation, one accept used a correction: "Bourbonville" for "Bournville", wo
 "Call of Duty 2" matched to "Call of Duty" is wrong and "fe" to "Fes" is doubtful.
 None of the 1,205 distinct sampled answers worth 60+ points was reached only through a correction.
 On validation, two accepts used a correction, each worth 85 points and doubtful: "Bourbonville" for "Bournville" and "Emmy Awards" for "Emma Awards".
+
+### Seed 1: 5 of 50 in round 1 (passes at the limit), 3 of 50 in round 2 (passes)
+
+Round 1 samples come from the base model, as for seed 0, and give the same count.
+The clear mismatches were "Spaghetti" to "SpaghettiOs" (twice), "Pac-Man 2" to "Pac-Man 256", "Cambridge University" to "Amridge University" and "Anglish" to "Banglish".
+In round 2 they were "SpaghettiOs" to "Spaghetti" (twice) and "Mario Kart 7" to "Mario Kart".
 
 ### Matching rule
 
