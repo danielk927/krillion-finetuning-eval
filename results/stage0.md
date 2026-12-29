@@ -51,3 +51,17 @@ Training needs MLX's built-in gradient for the linear-attention layers (MLX 0.32
 - Between the 4B versions, bf16 is preferred unless it fails or is more than 3 times slower than 8-bit.
   It trains slightly faster, so bf16 is chosen.
   The 8-bit version's 6-point lead on validation is within noise.
+
+## Headroom on the training prompts
+
+The base model played 16 episodes on each of the 628 training prompts at temperature 1.0 (10,048 episodes).
+
+| Measure | Value |
+|---|---|
+| Mean points per episode | 17.5 |
+| Mean best-of-16 points per prompt | 50.1 |
+| Prompts where some episode scored 60 or more | 54.3% |
+| Prompts where some episode scored 85 or more | 23.1% |
+| Accepted answers that came through a correction or plural variant | 3.7% |
+
+The base model often knows a high-scoring answer but does not lead with it, which is the gap RFT targets.
