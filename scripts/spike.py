@@ -9,11 +9,17 @@ import time
 
 import mlx.core as mx
 from mlx import nn, optimizers
-from mlx.utils import tree_flatten, tree_map
+from mlx.utils import tree_flatten
 from mlx_lm import load
 
 from krillion.game import K
-from krillion.lora import answer_logprobs, answer_loss, attach_lora, build_batch
+from krillion.lora import (
+    accumulate_gradients,
+    answer_logprobs,
+    answer_loss,
+    attach_lora,
+    build_batch,
+)
 from krillion.policy import MLXPolicy, encode_state
 from krillion.prompts import render_state
 from krillion.splits import load_split
@@ -83,19 +89,11 @@ def main() -> None:
     mx.reset_peak_memory()
     optimizer = optimizers.Adam(learning_rate=1e-5)
     loss_and_grad = nn.value_and_grad(model, answer_loss)
+    micro_batches = [((batch,), batch.rows.size / n_tokens) for batch in batches]
     seconds = []
     for step in range(1, STEPS + 1):
         start = time.perf_counter()
-        loss, grads = 0.0, None
-        for batch in batches:
-            share = batch.mask.sum() / n_tokens
-            part = tree_map(lambda x, share=share: x * share, loss_and_grad(model, batch))
-            loss += part[0]
-            grads = part[1] if grads is None else tree_map(mx.add, grads, part[1])
-            mx.eval(loss, grads)
-            # Micro-batches differ in length, so MLX cannot reuse the freed buffers. Kept, they
-            # grow until the machine swaps.
-            mx.clear_cache()
+        loss, grads = accumulate_gradients(loss_and_grad, model, micro_batches)
         elapsed = time.perf_counter() - start
         largest = check_gradients(step, loss, grads)
         start = time.perf_counter()

@@ -7,7 +7,7 @@ from typing import NamedTuple
 import mlx.core as mx
 import numpy as np
 from mlx import nn
-from mlx.utils import tree_flatten
+from mlx.utils import tree_flatten, tree_map
 from mlx_lm.models import gated_delta
 from mlx_lm.tuner.utils import linear_to_lora_layers
 
@@ -106,3 +106,17 @@ def answer_logprobs(model: nn.Module, batch: Batch) -> mx.array:
 def answer_loss(model: nn.Module, batch: Batch) -> mx.array:
     """Mean negative log-likelihood per answer token."""
     return -answer_logprobs(model, batch).mean()
+
+
+def accumulate_gradients(loss_and_grad, model, micro_batches) -> tuple[mx.array, dict]:
+    """Sum weighted losses and gradients over (loss arguments, weight) pairs."""
+    loss, grads = 0.0, None
+    for args, weight in micro_batches:
+        part_loss, part_grads = loss_and_grad(model, *args)
+        loss += part_loss * weight
+        weighted = tree_map(lambda grad, weight=weight: grad * weight, part_grads)
+        grads = weighted if grads is None else tree_map(mx.add, grads, weighted)
+        mx.eval(loss, grads)
+        # Differently sized micro-batches cannot reuse many of each other's freed buffers.
+        mx.clear_cache()
+    return loss, grads

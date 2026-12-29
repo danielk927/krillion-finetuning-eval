@@ -9,7 +9,14 @@ from mlx.utils import tree_flatten
 from mlx_lm.models import gated_delta, qwen3_5
 from mlx_lm.tuner.utils import load_adapters
 
-from krillion.lora import answer_logprobs, answer_loss, attach_lora, build_batch, save_adapter
+from krillion.lora import (
+    accumulate_gradients,
+    answer_logprobs,
+    answer_loss,
+    attach_lora,
+    build_batch,
+    save_adapter,
+)
 
 PAIRS = [([5, 6, 7, 8, 9], [10, 11, 2]), ([5, 6, 7], [12, 2]), ([5, 6, 7, 3], [13, 14, 15, 16, 2])]
 # M5 GPUs multiply float32 matrices at reduced precision by default, which hides small errors.
@@ -142,6 +149,19 @@ def test_padding_does_not_change_logprobs():
     for i, pair in enumerate(PAIRS):
         alone = answer_logprobs(model, build_batch([pair]))
         np.testing.assert_allclose(together[np.array(batch.rows) == i], alone, atol=1e-4)
+
+
+def test_micro_batch_gradients_use_answer_token_weights():
+    model = nn.Linear(1, 1)
+    loss_and_grad = nn.value_and_grad(model, lambda model, x: (model(x) ** 2).mean())
+    x = mx.array([[1.0], [2.0], [3.0], [4.0]])
+    expected_loss, expected_grads = loss_and_grad(model, x)
+    loss, grads = accumulate_gradients(
+        loss_and_grad, model, [((x[:1],), 0.25), ((x[1:],), 0.75)]
+    )
+    np.testing.assert_allclose(loss, expected_loss, rtol=1e-6)
+    for name in grads:
+        np.testing.assert_allclose(grads[name], expected_grads[name], rtol=1e-6)
 
 
 def test_training_mode_matches_eval_mode_and_reference_gradients(monkeypatch):
