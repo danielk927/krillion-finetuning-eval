@@ -29,6 +29,22 @@ def peak_gb() -> float:
     return mx.get_peak_memory() / 1e9
 
 
+def check_gradients(step: int, loss: mx.array, grads: dict) -> dict[str, float]:
+    """Largest absolute gradient per attention type. Raises if training is broken."""
+    if not mx.isfinite(loss).item():
+        raise RuntimeError(f"step {step}: loss is {loss.item()}")
+    flat = tree_flatten(grads)
+    for name, g in flat:
+        if not mx.isfinite(g).all().item():
+            raise RuntimeError(f"step {step}: nonfinite gradient in {name}")
+    largest = {}
+    for kind in ("linear_attn", "self_attn"):
+        largest[kind] = max(mx.abs(g).max().item() for name, g in flat if kind in name)
+        if largest[kind] == 0:
+            raise RuntimeError(f"step {step}: every {kind} gradient is zero")
+    return largest
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", required=True, help="local path or Hugging Face repo")
@@ -80,17 +96,14 @@ def main() -> None:
             # Micro-batches differ in length, so MLX cannot reuse the freed buffers. Kept, they
             # grow until the machine swaps.
             mx.clear_cache()
+        elapsed = time.perf_counter() - start
+        largest = check_gradients(step, loss, grads)
+        start = time.perf_counter()
         optimizer.update(model, grads)
         mx.eval(model.trainable_parameters(), optimizer.state)
-        seconds.append(time.perf_counter() - start)
-        flat = tree_flatten(grads)
-        finite = mx.isfinite(loss).item() and all(mx.isfinite(g).all().item() for _, g in flat)
-        largest = {
-            kind: max(mx.abs(g).max().item() for name, g in flat if kind in name)
-            for kind in ("linear_attn", "self_attn")
-        }
+        seconds.append(elapsed + time.perf_counter() - start)
         print(
-            f"step {step}: loss {loss.item():.4f}, {seconds[-1]:.2f}s, finite: {finite}, "
+            f"step {step}: loss {loss.item():.4f}, {seconds[-1]:.2f}s, "
             + ", ".join(f"max {kind} gradient {g:.1e}" for kind, g in largest.items())
         )
     print(f"peak memory, training: {peak_gb():.1f} GB")
