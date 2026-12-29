@@ -12,6 +12,7 @@ from rapidfuzz import fuzz
 
 from krillion.data import kag, wordanswer
 from krillion.game import TIER_POINTS
+from krillion.splits import split_of
 from krillion.text import normalize
 
 KAG_START = "2026-10-10"
@@ -138,6 +139,7 @@ def crosscheck(
     missing, disagree, text_mismatch, per_prompt = [], [], [], []
     tier_pairs: Counter[str] = Counter()
     by_date: dict[str, list[int]] = {}  # date -> [compared, agreeing]
+    by_split: dict[str, list[int]] = {}  # split -> [compared, agreeing, missing, disagreements]
     position_mismatches = 0
     for w, k, score in pairs:
         position_mismatches += w.position != k.position
@@ -154,21 +156,26 @@ def crosscheck(
         index = kag_index.get(k.prompt_id, {})
         n_missing = n_disagree = 0
         day = by_date.setdefault(k.date, [0, 0])
+        split = by_split.setdefault(split_of(k.date), [0, 0, 0, 0])
         for (key, tier), answer in wa_rows.get(w.prompt_id, {}).items():
             compared += 1
             day[0] += 1
+            split[0] += 1
             ref = {"prompt_id": k.prompt_id, "answer": answer, "wordanswer_tier": tier}
             if key not in index:
                 n_missing += 1
+                split[2] += 1
                 missing.append(ref)
             elif tier not in index[key]:
                 n_disagree += 1
+                split[3] += 1
                 kag_tiers = sorted(index[key])
                 disagree.append({**ref, "kag_tiers": kag_tiers})
                 tier_pairs[f"{tier} -> {'/'.join(kag_tiers)}"] += 1
             else:
                 agreeing += 1
                 day[1] += 1
+                split[1] += 1
         if n_missing or n_disagree:
             per_prompt.append(
                 {
@@ -197,6 +204,15 @@ def crosscheck(
         "tier_disagreements": len(disagree),
         "tier_disagreement_pairs": dict(tier_pairs.most_common()),
         "agreement_by_date": {d: a / c for d, (c, a) in sorted(by_date.items()) if c},
+        "agreement_by_split": {
+            split: {
+                "answers_compared": counts[0],
+                "tier_disagreements": counts[3],
+                "missing_from_kag": counts[2],
+                "answer_agreement": counts[1] / counts[0] if counts[0] else 0.0,
+            }
+            for split, counts in sorted(by_split.items())
+        },
         "worst_prompts": per_prompt[:N_EXAMPLES],
         "examples": {
             "missing_from_kag": missing[:N_EXAMPLES],
@@ -220,7 +236,7 @@ def copy_wordanswer(src: Path, dest: Path) -> int:
 def build(
     root: Path, wordanswer_src: Path, fetcher: kag.Getter, log: Callable[..., None] = print
 ) -> dict:
-    """Write data/prompts.parquet, data/answers.parquet and results/crosscheck.json."""
+    """Write the dataset and public and full cross-check reports."""
     root = Path(root)
     wa_dir = root / "data" / "raw" / "wordanswer"
     copied = copy_wordanswer(wordanswer_src, wa_dir)
@@ -254,8 +270,15 @@ def build(
             f"{r['date']}_p{r['position']}": r["unscored"] for r in kag_records if r["unscored"]
         },
     }
+    (root / "data" / "crosscheck_full.json").write_text(json.dumps(report, indent=2) + "\n")
+    public_report = {key: value for key, value in report.items() if key != "examples"}
+    for key in ("unmatched_wordanswer", "unmatched_kag", "worst_prompts"):
+        public_report[key] = [
+            {field: value for field, value in row.items() if field != "text"}
+            for row in report[key]
+        ]
     (root / "results").mkdir(parents=True, exist_ok=True)
-    (root / "results" / "crosscheck.json").write_text(json.dumps(report, indent=2) + "\n")
+    (root / "results" / "crosscheck.json").write_text(json.dumps(public_report, indent=2) + "\n")
     log(f"dataset: {json.dumps(report['dataset'])}", flush=True)
     log(
         f"crosscheck: {report['matched_prompts']} matched prompts, "

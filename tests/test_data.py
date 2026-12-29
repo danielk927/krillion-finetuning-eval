@@ -503,6 +503,47 @@ def test_crosscheck_reports_agreement_and_text_mismatch():
     )
     assert report["examples"]["tier_disagreements"][0]["answer"] == "Answer 7"
     assert report["agreement_by_date"] == {"2026-11-02": 0.99}
+    assert report["agreement_by_split"] == {
+        "train": {
+            "answers_compared": 100,
+            "tier_disagreements": 1,
+            "missing_from_kag": 0,
+            "answer_agreement": 0.99,
+        }
+    }
+
+
+def test_crosscheck_agreement_by_split_counts_each_split():
+    kag_records = [
+        rec("2026-11-02", 110, 1, [("Train A", "rare"), ("Train B", "rare")], text="Train prompt"),
+        rec("2026-11-20", 128, 1, [("Val A", "rare"), ("Val B", "rare")], text="Val prompt"),
+    ]
+    wa_records = [
+        rec("2026-11-02", 110, 1, [("Train A", "rare"), ("Train B", "schooler")], text="Train prompt"),
+        rec("2026-11-20", 128, 1, [("Val A", "rare"), ("Val B", "rare")], text="Val prompt"),
+    ]
+    kag_p, kag_a = build.frames(kag_records, "kag")
+    wa_p, wa_a = build.frames(wa_records, "wordanswer")
+
+    report = build.crosscheck(kag_a, wa_a, kag_p, wa_p)
+
+    assert report["agreement_by_split"] == {
+        "train": {
+            "answers_compared": 2,
+            "tier_disagreements": 1,
+            "missing_from_kag": 0,
+            "answer_agreement": 0.5,
+        },
+        "val": {
+            "answers_compared": 2,
+            "tier_disagreements": 0,
+            "missing_from_kag": 0,
+            "answer_agreement": 1.0,
+        },
+    }
+    assert sum(s["answers_compared"] for s in report["agreement_by_split"].values()) == report["answers_compared"]
+    assert sum(s["tier_disagreements"] for s in report["agreement_by_split"].values()) == report["tier_disagreements"]
+    assert sum(s["missing_from_kag"] for s in report["agreement_by_split"].values()) == report["missing_from_kag"]
 
 
 def test_crosscheck_counts_missing_answers_and_unmatched_prompts():
@@ -552,9 +593,45 @@ def test_build_writes_dataset_and_crosscheck(tmp_path):
     assert prompts["source"].tolist() == ["wordanswer", "kag", "kag", "kag"]
     assert len(answers) == prompts["n_answers"].sum() == 5 + 4 + 5 + 3
     assert (root / "data" / "raw" / "wordanswer" / f"krillion-answers__{date}__m.html.gz").exists()
-    assert json.loads((root / "results" / "crosscheck.json").read_text()) == report
+    public_text = (root / "results" / "crosscheck.json").read_text()
+    full_text = (root / "data" / "crosscheck_full.json").read_text()
+    public_report = json.loads(public_text)
+    assert "examples" not in public_report
+    for key in ("unmatched_wordanswer", "unmatched_kag", "worst_prompts"):
+        assert all("text" not in row for row in public_report[key])
+    assert "Name a moon of the planet Zorb" not in public_text
+    assert json.loads(full_text) == report
     assert report["dataset"]["kag_unscored_answers_dropped"] == 2
     assert report["dataset"]["kag_prompts_with_unscored"] == {
         "2026-11-02_p2": 1,
         "2026-11-02_p3": 1,
     }
+
+
+def test_build_keeps_text_only_in_full_crosscheck(tmp_path, monkeypatch):
+    date = "2026-11-02"
+    kag_records = [rec(date, 110, 1, [("SecretKagAnswer", "rare")], text="Secret prompt", unscored=0)]
+    wa_records = [
+        rec(
+            date,
+            110,
+            1,
+            [("SecretWaAnswer", "schooler")],
+            text="Secret prompt",
+            complete=True,
+        )
+    ]
+    monkeypatch.setattr(wordanswer, "load", lambda _path: wa_records)
+    monkeypatch.setattr(kag, "crawl", lambda *_args, **_kwargs: kag_records)
+    root = tmp_path / "repo"
+
+    report = build.build(root, tmp_path / "empty", NoNetwork(), log=lambda *a, **k: None)
+
+    public_text = (root / "results" / "crosscheck.json").read_text()
+    full_text = (root / "data" / "crosscheck_full.json").read_text()
+    assert all(
+        secret not in public_text
+        for secret in ("Secret prompt", "SecretKagAnswer", "SecretWaAnswer")
+    )
+    assert all(secret in full_text for secret in ("Secret prompt", "SecretWaAnswer"))
+    assert json.loads(full_text) == report
