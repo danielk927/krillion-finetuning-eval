@@ -255,7 +255,7 @@ def train(
     policy = MLXPolicy.from_loaded(model, tokenizer, temp=1.0)
     greedy = MLXPolicy.from_loaded(model, tokenizer)
     prompts, answer_sets = train_split
-    best_val, evals_without_best, diversity = -math.inf, 0, []
+    best_val, best_step, evals_without_best, diversity = -math.inf, 0, 0, []
 
     def write(row: dict) -> None:
         line = json.dumps(row)
@@ -264,14 +264,13 @@ def train(
         print(line, flush=True)
 
     def evaluate_and_save(step: int) -> None:
-        nonlocal best_val, evals_without_best
+        nonlocal best_val, best_step, evals_without_best
         model.eval()
         val = summarize(play(greedy, *val_split))
         mx.clear_cache()
         write({"step": step, "val": val})
         if val["dive_score"] > best_val:
-            best_val, evals_without_best = val["dive_score"], 0
-            save_adapter(model, out / "best_adapter")
+            best_val, best_step, evals_without_best = val["dive_score"], step, 0
         else:
             evals_without_best += 1
         os.fsync(log.fileno())
@@ -279,11 +278,15 @@ def train(
             "mlx": mx.random.state[0],
             "numpy": rng.bit_generator.state,
             "best_val": best_val,
+            "best_step": best_step,
             "evals_without_best": evals_without_best,
             "diversity": diversity,
             "log_bytes": log_path.stat().st_size,
         }
         save_checkpoint(checkpoint, step, model.trainable_parameters(), optimizer.state, state)
+        # Only after the checkpoint: resuming can then repair a missing or partial write.
+        if step == best_step:
+            save_adapter(model, out / "best_adapter")
 
     resuming = (checkpoint / CHECKPOINT_FILE).exists()
     if resuming:
@@ -291,8 +294,10 @@ def train(
         model.update(adapter)
         restore_mlx_rng(state["mlx"])
         rng.bit_generator.state = state["numpy"]
-        best_val, evals_without_best = state["best_val"], state["evals_without_best"]
-        diversity = state["diversity"]
+        best_val, best_step = state["best_val"], state["best_step"]
+        evals_without_best, diversity = state["evals_without_best"], state["diversity"]
+        if step == best_step:
+            save_adapter(model, out / "best_adapter")
         # Remove lines logged after the checkpoint before replaying those steps.
         os.truncate(log_path, state["log_bytes"])
         print(f"resuming from checkpoint at step {step}", flush=True)

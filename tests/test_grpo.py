@@ -10,6 +10,7 @@ from mlx.utils import tree_flatten
 from test_lora import lora_model, tiny_model
 
 from krillion import grpo
+from krillion.checkpoint import load_checkpoint
 from krillion.game import AnswerSet, Try
 from krillion.lora import answer_logprobs, attach_lora, build_batch
 from krillion.play import play
@@ -320,13 +321,22 @@ def test_validation_leaves_the_random_state_alone():
 
 @pytest.fixture
 def scripted(small_batches, monkeypatch):
-    """Runs the training loop with scripted validation scores and no model work."""
+    """Runs the training loop with scripted validation scores and no model work.
+
+    Every step adds 1 to the adapter's lora_b weights, which start at zero.
+    """
 
     def script(scores, distinct=8.0):
         scores = iter(scores)
+
+        def train_step(model, *args):
+            weights = tree_flatten(model.trainable_parameters())
+            model.load_weights([(n, p + 1) for n, p in weights if "lora_b" in n], strict=False)
+            return {"distinct_first_tries": distinct}
+
         monkeypatch.setattr(grpo, "play", lambda *args: [])
         monkeypatch.setattr(grpo, "summarize", lambda records: {"dive_score": next(scores)})
-        monkeypatch.setattr(grpo, "train_step", lambda *args: {"distinct_first_tries": distinct})
+        monkeypatch.setattr(grpo, "train_step", train_step)
 
     return script
 
@@ -339,6 +349,36 @@ def test_keeps_the_best_adapter_and_stops_without_improvement(scripted, monkeypa
     assert [line["step"] for line in log if "val" in line] == [0, 2, 4, 6, 8]
     assert saved == [tmp_path / "best_adapter"] * 2  # steps 0 and 2
     assert log[-1] == {"step": 8, "stopped": "no_improvement"}
+
+
+@pytest.mark.parametrize(
+    ("save", "new_limit", "best_step"),
+    [("save_checkpoint", 1, 0), ("save_adapter", 4, 3)],
+)
+def test_best_adapter_matches_the_checkpoint_after_an_interruption(
+    scripted, monkeypatch, tmp_path, save, new_limit, best_step
+):
+    """Step 3 is a new best, and the run stops while saving it. It resumes with another limit."""
+    scripted([10, 5, 20])
+    original = getattr(grpo, save)
+
+    def interrupted(*args):
+        if save == "save_adapter":
+            (tmp_path / "best_adapter" / "adapters.safetensors").write_bytes(b"partial")
+        raise InterruptedError
+
+    train(tmp_path, max_steps=2)
+    monkeypatch.setattr(grpo, save, interrupted)
+    with pytest.raises(InterruptedError):
+        train(tmp_path, max_steps=3)
+
+    monkeypatch.setattr(grpo, save, original)
+    scripted([5, 5])
+    train(tmp_path, max_steps=new_limit)
+    best = mx.load(str(tmp_path / "best_adapter" / "adapters.safetensors"))
+    assert all(mx.all(p == best_step).item() for name, p in best.items() if "lora_b" in name)
+    *_, state = load_checkpoint(tmp_path / "checkpoint")
+    assert state["best_step"] == best_step
 
 
 def test_resuming_keeps_what_the_stopping_rules_need(scripted, tmp_path):
