@@ -1,0 +1,19 @@
+{
+ "prompts": {
+  "train": 628,
+  "val": 105,
+  "test": 175,
+  "live": 0
+ },
+ "dives": {
+  "train": 123,
+  "val": 15,
+  "test": 25,
+  "live": 0
+ },
+ "dropped_by_reason": {
+  "wording": 146,
+  "jaccard": 2
+ },
+ "excluded_empty": 0
+}
