@@ -1,0 +1,51 @@
+# Stage 0: training spike, baselines and base-model choice
+
+Date: 2026-12-29.
+Hardware: Apple M5, 24 GB.
+Software: mlx 0.33.0, mlx-lm 0.32.2.
+
+**Decision: `mlx-community/Qwen3.5-4B-MLX-bf16`**, stored in `configs/base_model.txt`.
+
+## Validation baselines
+
+Greedy decoding, up to 5 tries, 105 validation prompts (15 dives).
+The dive score is out of 700.
+
+| Model | Dive score | Score on try 1 only (per prompt) | Nothing accepted | Low tier locked in | Mean tries |
+|---|---|---|---|---|---|
+| Qwen3.5-4B bf16 | 99.7 | 13.6 | 10.5% | 86.7% | 1.49 |
+| Qwen3.5-4B 8-bit | 105.7 | 14.6 | 10.5% | 85.7% | 1.47 |
+| Qwen3.5-9B 8-bit | 113.7 | 14.4 | 2.9% | 95.2% | 1.23 |
+
+Paired bootstrap over prompts, in dive-score points, with 95% intervals:
+
+| Comparison | Difference | Interval |
+|---|---|---|
+| 9B 8-bit minus 4B bf16 | +14.0 | -5.7 to +33.7 |
+| 9B 8-bit minus 4B 8-bit | +8.0 | -11.7 to +27.7 |
+| 4B 8-bit minus 4B bf16 | +6.0 | -1.3 to +15.3 |
+
+All three models mostly give the most common answer, which locks in 10 points.
+After a miss, the 4B usually repeats the same wrong answer.
+
+## Training spike
+
+LoRA rank 16, scale 20, top 16 layers.
+One step is 16 first-try states in micro-batches of 4.
+
+| Model | Peak memory | Seconds per step |
+|---|---|---|
+| Qwen3.5-4B bf16 | 13.3 GB | 5.6 |
+| Qwen3.5-4B 8-bit | 9.4 GB | 5.9 |
+| Qwen3.5-9B 8-bit | 15.3 GB | 18.9 |
+
+Loss and gradients were finite in every run, and both attention types received gradients.
+Training needs MLX's built-in gradient for the linear-attention layers (MLX 0.32.4 or later), because mlx-lm's own kernel has none.
+
+## Decision rule (spec section 8)
+
+- The 9B is chosen only if its interval against the best 4B is above zero and its step takes at most about 2 times as long.
+  Neither holds: both intervals include zero, and its step takes 3.4 times as long as the 4B in bf16.
+- Between the 4B versions, bf16 is preferred unless it fails or is more than 3 times slower than 8-bit.
+  It trains slightly faster, so bf16 is chosen.
+  The 8-bit version's 6-point lead on validation is within noise.

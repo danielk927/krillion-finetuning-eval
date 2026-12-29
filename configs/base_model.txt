@@ -1,0 +1,1 @@
+mlx-community/Qwen3.5-4B-MLX-bf16
