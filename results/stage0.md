@@ -39,6 +39,8 @@ One step is 16 first-try states in micro-batches of 4.
 | Qwen3.5-4B 8-bit | 9.4 GB | 5.9 |
 | Qwen3.5-9B 8-bit | 15.3 GB | 18.9 |
 
+Step times moved by about 15% between sessions (a later bf16 run took 6.5 s), far less than the gap to the 9B.
+
 Loss and gradients were finite in every run, and both attention types received gradients.
 Training needs MLX's built-in gradient for the linear-attention layers (MLX 0.32.4 or later), because mlx-lm's own kernel has none.
 
