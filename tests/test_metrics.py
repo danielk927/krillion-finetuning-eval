@@ -65,10 +65,25 @@ def test_correction_and_variant_shares():
     assert s["variant_accept_share"] == pytest.approx(1 / 3)
 
 
+def test_indirect_accept_share_counts_corrections_and_variants():
+    corrected_then_exact = rec("e", "rare", n_tries=2)
+    corrected_then_exact.tries[0] = _try("correction", "fuzzy")
+    recs = [
+        rec("a", "krillion", how="fuzzy"),
+        rec("b", "plankton", how="variant"),
+        rec("c", "rare", how="variant"),
+        rec("d", "deepcut"),
+        corrected_then_exact,
+        rec("f", None, accepted=False),
+    ]
+    assert summarize(recs)["indirect_accept_share"] == pytest.approx(3 / 5)
+
+
 def test_zero_denominators():
     s = summarize([rec("a", None, accepted=False)])
     assert s["correction_point_share"] == 0.0
     assert s["variant_accept_share"] == 0.0
+    assert s["indirect_accept_share"] == 0.0
     assert s["tier_dist"]["none"] == 1.0
 
 

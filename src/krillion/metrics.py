@@ -33,6 +33,7 @@ def summarize(records: list[EpisodeRecord]) -> dict:
     accepted = [r for r in records if _accepted(r)]
     fuzzy_points = sum(r.points for r in accepted if r.tries[-1].how == "fuzzy")
     variant = sum(1 for r in accepted if r.tries[-1].how == "variant")
+    indirect = sum(1 for r in accepted if r.tries[-1].how in ("fuzzy", "variant"))
 
     return {
         "n_records": n,
@@ -45,6 +46,7 @@ def summarize(records: list[EpisodeRecord]) -> dict:
         "low_tier_rate": sum(tier_counts[t] for t in _LOW_TIERS) / n,
         "correction_point_share": fuzzy_points / total_points if total_points else 0.0,
         "variant_accept_share": variant / len(accepted) if accepted else 0.0,
+        "indirect_accept_share": indirect / len(accepted) if accepted else 0.0,
     }
 
 
