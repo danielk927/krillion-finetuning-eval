@@ -166,8 +166,10 @@ def test_kl_is_zero_before_the_first_update():
     model = tiny_model()
     attach_lora(model)
     model.train()
-    (_, kl), grads = grpo.loss_and_gradients(model, MERGED)
-    assert kl.item() == pytest.approx(0, abs=1e-9)
+    # As long as real prompts: with short ones the rounding differences can be too small to see.
+    sequences = [s._replace(prompt_ids=s.prompt_ids * 50) for s in MERGED]
+    (_, kl), grads = grpo.loss_and_gradients(model, sequences)
+    assert kl.item() == 0
     assert max(mx.abs(g).max().item() for _, g in tree_flatten(grads)) > 0
 
 
@@ -296,7 +298,7 @@ def test_resumed_run_equals_an_uninterrupted_one(small_batches, monkeypatch, tmp
         "pg_loss",
         "grad_norm",
     }
-    assert first["kl"] == pytest.approx(0, abs=1e-9)
+    assert first["kl"] == 0
     assert second["kl"] > 1e-3
     assert first["mean_points"] == np.mean([r.points for r in expected[0]])
     assert first["mean_reward"] == pytest.approx(first["mean_points"] / 100)
