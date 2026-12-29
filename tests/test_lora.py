@@ -156,9 +156,7 @@ def test_micro_batch_gradients_use_answer_token_weights():
     loss_and_grad = nn.value_and_grad(model, lambda model, x: (model(x) ** 2).mean())
     x = mx.array([[1.0], [2.0], [3.0], [4.0]])
     expected_loss, expected_grads = loss_and_grad(model, x)
-    loss, grads = accumulate_gradients(
-        loss_and_grad, model, [((x[:1],), 0.25), ((x[1:],), 0.75)]
-    )
+    loss, grads = accumulate_gradients(loss_and_grad, model, [((x[:1],), 0.25), ((x[1:],), 0.75)])
     np.testing.assert_allclose(loss, expected_loss, rtol=1e-6)
     for name in grads:
         np.testing.assert_allclose(grads[name], expected_grads[name], rtol=1e-6)

@@ -20,10 +20,7 @@ CHUNK_SIZE = 32
 
 
 def shard_paths(out: Path, n_prompts: int) -> list[Path]:
-    return [
-        out / f"chunk-{i:05d}.jsonl"
-        for i in range((n_prompts + CHUNK_SIZE - 1) // CHUNK_SIZE)
-    ]
+    return [out / f"chunk-{i:05d}.jsonl" for i in range((n_prompts + CHUNK_SIZE - 1) // CHUNK_SIZE)]
 
 
 def sample_episodes(
@@ -58,7 +55,9 @@ def print_sampling_summary(records: list[EpisodeRecord], episodes: int) -> None:
     for record in records:
         best[record.prompt_id] = max(best.get(record.prompt_id, 0), record.points)
     print(json.dumps(summarize(records), indent=1))
-    print(f"Mean best-of-{episodes} episode points per prompt: {sum(best.values()) / len(best):.2f}")
+    print(
+        f"Mean best-of-{episodes} episode points per prompt: {sum(best.values()) / len(best):.2f}"
+    )
 
 
 def main() -> None:

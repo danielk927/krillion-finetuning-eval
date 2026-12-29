@@ -8,9 +8,9 @@ import pytest
 from krillion.game import AnswerSet
 from krillion.records import load_records
 
-sample_episodes = runpy.run_path(
-    str(Path(__file__).parents[1] / "scripts" / "sample_episodes.py")
-)["sample_episodes"]
+sample_episodes = runpy.run_path(str(Path(__file__).parents[1] / "scripts" / "sample_episodes.py"))[
+    "sample_episodes"
+]
 
 
 def test_sampling_resume_is_identical_and_skips_finished_shards(tmp_path):
@@ -40,7 +40,7 @@ def test_sampling_resume_is_identical_and_skips_finished_shards(tmp_path):
     with pytest.raises(InterruptedError):
         run("partial", lambda: ScriptedPolicy(fail=True))
     out = tmp_path / "partial"
-    first, = out.glob("*.jsonl")
+    (first,) = out.glob("*.jsonl")
     assert load_records(first) == expected[:64]
     (out / "chunk-00001.jsonl.tmp").write_text("partial data")
 
