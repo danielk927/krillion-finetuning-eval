@@ -1,11 +1,13 @@
 """The model side of play: the policy interface and the MLX implementation."""
 
 from dataclasses import dataclass
+from os.path import commonprefix
 from typing import Protocol
 
 import mlx.core as mx
 from mlx_lm import load
 from mlx_lm.generate import BatchGenerator
+from mlx_lm.models.cache import make_prompt_cache
 from mlx_lm.sample_utils import make_sampler
 
 
@@ -51,7 +53,8 @@ class MLXPolicy:
     def from_loaded(cls, model, tokenizer, temp: float = 0.0, max_tokens: int = 32) -> "MLXPolicy":
         """Wrap a model and tokenizer already in memory. The global RNG is not reseeded.
 
-        A model in training mode must be switched to eval mode by the caller.
+        Switch a training model to eval mode first: in training mode Qwen3.5 skips its Metal
+        kernel and runs much slower.
         """
         policy = cls.__new__(cls)
         policy._setup(model, tokenizer, temp, max_tokens)
@@ -66,13 +69,23 @@ class MLXPolicy:
     def generate(self, states: list[str]) -> list[Generation]:
         if not states:
             return []
+        prompts = [encode_state(self.tokenizer, s) for s in states]
+        # Every state opens with the same rules text, so prefill that once. Each sequence keeps
+        # at least one token of its own to start generating from. Built on every call, so it
+        # always matches the current weights.
+        shared = min(len(commonprefix(prompts)), min(map(len, prompts)) - 1)
+        cache = make_prompt_cache(self.model)
+        self.model(mx.array([prompts[0][:shared]]), cache=cache)
+        mx.eval([c.state for c in cache])
+        # mlx_lm's default batch sizes: larger ones gained little and used much more memory.
         generator = BatchGenerator(
             self.model,
             max_tokens=self.max_tokens,
             stop_tokens=[[t] for t in self.tokenizer.eos_token_ids],
             sampler=self._sampler,
         )
-        uids = generator.insert([encode_state(self.tokenizer, s) for s in states])
+        # Merging a batch copies the cache, so every sequence can share this one.
+        uids = generator.insert([p[shared:] for p in prompts], caches=[cache] * len(prompts))
         tokens = {uid: [] for uid in uids}
         reasons = {}
         while responses := generator.next_generated():
