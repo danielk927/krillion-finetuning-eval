@@ -19,4 +19,4 @@ Before the benchmark phase, the latest test dates should be crawled again, becau
 ## `rft.md`
 
 Validation results for rejection-sampling fine-tuning, plus the spot check of answers accepted through a correction or plural variant.
-Seed 0, round 1 scores 201.3 out of 700 against 99.7 for the base model.
+Seed 0 scores 201.3 after round 1 and 230.3 after round 2, out of 700, against 99.7 for the base model.
