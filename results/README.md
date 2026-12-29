@@ -7,3 +7,11 @@ Scraped data, model outputs and weights are never committed.
 
 Prompt and dive counts per split, written by `scripts/make_splits.py`.
 The leakage filter removed 148 of 776 training prompts (146 by wording, 2 by answer overlap), leaving 628 train, 105 val and 175 test prompts.
+
+## `crosscheck.json`
+
+Answer and tier agreement between the two data sources on the 67 dives they share, written by `scripts/build_dataset.py`.
+Overall agreement is 98.75%, below the 99% target, so it was investigated before any training.
+Every train and val answer in the overlap agrees (100%), and every mismatch falls between 2026-12-03 and 2026-12-16, inside the sealed test split.
+The wordanswer.today pages were cached on 2026-12-16, so the likely cause is that tiers keep moving for about two weeks after a dive.
+Before the benchmark phase, the latest test dates should be crawled again, because they were also read within days of being played.
