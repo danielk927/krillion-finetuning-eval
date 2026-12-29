@@ -45,3 +45,31 @@ After step 100 the training points kept rising but validation did not.
 0 of 50 clearly name a different thing, so the check passes.
 The sample comes from 2,512 training episodes played with the kept adapter (4 per prompt, temperature 1.0).
 Only one accept in those episodes went through a spelling correction, "Whale milk" matched to "Whole milk" for 10 points; the other 68 indirect accepts were plural variants.
+
+## Seed 1
+
+| | Base | RFT round 2 | RFT fused (step 0) | GRPO (step 100) |
+|---|---|---|---|---|
+| Dive score | 99.7 | 212.3 | 219.7 | **257.7** |
+| Dive score without correction-based points | 99.0 | 198.7 | 206.0 | 244.0 |
+
+| Compared with | All points | Without correction-based points |
+|---|---|---|
+| Base | +158.0 (+119.0 to +196.7) | +145.0 (+106.3 to +183.0) |
+| RFT round 2 | +45.3 (+15.3 to +76.7) | +45.3 (+15.3 to +76.7) |
+
+GRPO passes its gate on seed 1.
+It locks in a low tier less often than RFT round 2 (33.3% against 47.6%), but gets nothing accepted on 21.9% of prompts, against 10.5% for the base model.
+
+| Step | 0 | 25 | 50 | 75 | 100 | 125 | 150 | 166 |
+|---|---|---|---|---|---|---|---|---|
+| Dive score | 219.7 | 237.0 | 250.3 | 235.0 | **257.7** | 256.0 | 234.0 | 257.7 |
+
+It stopped at step 166 for the same reason as seed 0, fewer than 2 distinct first answers per prompt.
+
+**Spot check:** 0 of 50 clearly name a different thing, so it passes.
+Only 4 of 2,449 accepts in the sampled training episodes used a correction, and all 4 were right.
+
+**Guardrail:** indirect accepts are 4.9% of validation accepts (4 of 82), again more than double the base model's 2.1%.
+The cause is the one found after RFT for this seed (see `rft.md`): the same three wrong corrections, on the same prompts, carried over from the starting model.
+They add 13.7 points to both the RFT and the GRPO score, so GRPO's gain over RFT does not depend on them.

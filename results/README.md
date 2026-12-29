@@ -24,4 +24,4 @@ Seed 0 scores 201.3, 230.3 and 222.3 after rounds 1 to 3, out of 700, against 99
 ## `grpo.md`
 
 Validation results for GRPO, which starts from the best RFT round.
-Seed 0 scores 286.3 out of 700, against 230.3 for RFT and 99.7 for the base model.
+Out of 700, seed 0 scores 286.3 against 230.3 for RFT, and seed 1 scores 257.7 against 212.3; the base model scores 99.7.
