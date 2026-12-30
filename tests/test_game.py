@@ -60,6 +60,14 @@ def test_exact_collision_higher_tier_wins(answers):
     assert answers.match("coke").points == 60
 
 
+@pytest.mark.parametrize(
+    ("text", "answer"),
+    [("Water balloon", "Weather balloon"), ("Cambridge University", "Amridge University")],
+)
+def test_similar_name_of_another_thing_is_a_miss(text, answer):
+    assert AnswerSet.from_rows([(answer, "deepcut")]).match(text).kind == "miss"
+
+
 def test_short_submission_never_fuzzy(answers):
     assert answers.match("Coak").kind == "miss"
 

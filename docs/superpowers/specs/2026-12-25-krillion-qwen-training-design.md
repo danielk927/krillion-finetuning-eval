@@ -114,7 +114,7 @@ The simulator is the single source of truth for scoring, used for training rewar
 2. Normalize: Unicode accent folding, lowercase, punctuation to spaces, collapse whitespace, drop a leading "the", "a" or "an".
 3. Exact match against the normalized answer set: accept.
 4. Singular/plural variant match: accept.
-5. Fuzzy match (character similarity ≥ 90, answers of 6+ characters): return a correction to the best match, without accepting.
+5. Fuzzy match (character similarity ≥ 95, raised from 90 on 2026-12-29 after a failed spot-check (section 12), answers of 6+ characters): return a correction to the best match, without accepting.
 6. Otherwise: miss ("no echo").
 
 After a correction, resubmitting either the suggested answer or the original text confirms the suggestion and accepts it.

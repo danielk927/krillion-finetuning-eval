@@ -25,7 +25,7 @@ TIER_NAMES: dict[str, str] = {
     "plankton": "Plankton",
 }
 K = 5
-FUZZY_CUTOFF = 90
+FUZZY_CUTOFF = 95
 FUZZY_MIN_CHARS = 6
 
 
