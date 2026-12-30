@@ -18,10 +18,8 @@ Before the benchmark phase, the latest test dates should be crawled again, becau
 
 ## `rft.md`
 
-Superseded, rerun in progress: see the note at the top of the file.
-
 Validation results for rejection-sampling fine-tuning, plus the spot check of answers accepted through a correction or plural variant.
-Seed 0 scores 201.3, 230.3 and 222.3 after rounds 1 to 3, out of 700, against 99.7 for the base model.
+Seed 0 scores 233.0 after two rounds, out of 700, against 99.0 for the base model.
 
 ## `grpo.md`
 
