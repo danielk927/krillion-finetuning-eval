@@ -93,6 +93,4 @@ In round 2 they were "SpaghettiOs" to "Spaghetti" (twice) and "Mario Kart 7" to 
 
 ### Matching rule
 
-The matching cutoff stays at 90, as set in the spec before any results.
-The table reports the dive score without correction-based points, so the result can be judged without them.
-Whether to raise the cutoff should be decided before the benchmark phase, because it changes every score.
+These rounds used a cutoff of 90. It is now 95 (see the note at the top).

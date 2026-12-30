@@ -17,7 +17,7 @@
 - `data/`, `runs/`, `.venv/` are gitignored; small metric summaries go in `results/` and are committed.
 - Scraping: only `https://krillionanswersguide.com` pages and `/answer-data/` files, ≥ 1.0 s between requests, gzip cache under `data/raw/kag/`, never any `/api/` path, never krillion.io.
 - Tier points: `krillion` 100, `deepcut` 85, `rare` 60, `schooler` 30, `tooclever` 15, `plankton` 10; nothing accepted = 0.
-- K = 5 tries per prompt. Fuzzy correction: `rapidfuzz.fuzz.ratio >= 90` on normalized text, only when the normalized submission has ≥ 6 characters.
+- K = 5 tries per prompt. Fuzzy correction: `rapidfuzz.fuzz.ratio >= 95` (raised from 90 after a failed spot check) on normalized text, only when the normalized submission has ≥ 6 characters.
 - Splits: train ≤ 2026-11-15, val 2026-11-16..2026-11-30, test 2026-12-01..2026-12-25, live ≥ 2026-12-26.
 - Test and live prompts are never loaded by training or validation code.
 - No LLM judge anywhere. No training target that the model did not generate.
@@ -73,7 +73,7 @@
   - Accepted feedback reads `'Try N: "X" - accepted: Deep Cut (85 points).'` using display names One in a Krillion, Deep Cut, Rare, Schooler, Too Clever, Plankton.
   - `render_state` output contains the rules block, the line `Prompt: <text>`, each try's feedback line in order, and `Tries left: 4`; with no tries it contains `Tries left: 5` and no `Try 1` line.
 - [ ] **Step 2: Run** `uv run pytest tests/test_game.py -q`. Expected: FAIL.
-- [ ] **Step 3: Implement `game.py`.** Index: normalized key → (answer, tier, points), keeping the higher points on collision; fuzzy uses `rapidfuzz.process.extractOne(norm, keys, scorer=fuzz.ratio, score_cutoff=90)`. A correction stores the pending suggestion; the next submission accepts it if its normalized text equals the normalized original or the suggestion, otherwise it is matched normally.
+- [ ] **Step 3: Implement `game.py`.** Index: normalized key → (answer, tier, points), keeping the higher points on collision; fuzzy uses `rapidfuzz.process.extractOne(norm, keys, scorer=fuzz.ratio, score_cutoff=95)`. A correction stores the pending suggestion; the next submission accepts it if its normalized text equals the normalized original or the suggestion, otherwise it is matched normally.
 - [ ] **Step 4: Implement `prompts.py`** with this exact rules text (spec section 6), followed by `Prompt: …`, the try lines, and `Tries left: N`, then `Your answer:`:
 
 ```text
