@@ -7,7 +7,7 @@ Validation is greedy with up to 5 tries on 105 prompts, and the dive score is ou
 
 These results use a spelling-correction cutoff of 95 similarity.
 Scores from an earlier run at 90 are in this file's git history and should not be compared with these.
-Seeds 1 and 2 are still running.
+Seed 2 is still running.
 
 ## Seed 0
 
@@ -40,6 +40,33 @@ The kept adapter is the best of 9 validation checks on the same 105 prompts, so 
 It took 59 minutes and stopped at step 200, after three checks without a new best.
 The 8 episodes of a prompt averaged 2.7 distinct first answers over the first 25 steps and 2.2 over the last 25.
 
+## Seed 1
+
+| | Base | RFT round 2 | RFT fused (step 0) | GRPO (step 225) |
+|---|---|---|---|---|
+| Dive score | 99.0 | 216.0 | 214.7 | **277.0** |
+| Dive score without any indirect accepts | 93.3 | 212.0 | 210.7 | 273.0 |
+| Score on try 1 only (per prompt) | 13.6 | 24.7 | 24.1 | 27.5 |
+| Deep Cut or better | 1.0% | 7.6% | 7.6% | 12.4% |
+| Rare | 1.9% | 21.0% | 21.0% | 36.2% |
+| Low tier locked in | 85.7% | 53.3% | 53.3% | 33.3% |
+| Nothing accepted | 11.4% | 18.1% | 18.1% | 18.1% |
+| Mean tries | 1.51 | 1.96 | 1.98 | 2.07 |
+| Accepts through a correction or plural variant | 1.1% | 1.2% | 1.2% | 1.2% |
+
+| Compared with | All points | Without any indirect accepts |
+|---|---|---|
+| Base | +178.0 (+137.3 to +218.3) | +179.7 (+138.3 to +220.0) |
+| RFT round 2 | +61.0 (+26.7 to +96.7) | +61.0 (+26.7 to +96.7) |
+
+No validation points came from spelling corrections, and GRPO passes its gate on seed 1.
+
+| Step | 0 | 25 | 50 | 75 | 100 | 125 | 150 | 175 | 200 | 225 | 250 | 265 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Dive score | 214.7 | 236.0 | 222.0 | 254.3 | 248.0 | 267.3 | 276.3 | 259.7 | 262.3 | **277.0** | 271.7 | 274.0 |
+
+It took 90 minutes and stopped at step 265, because the 8 episodes of a prompt averaged fewer than 2 distinct first answers over the last 25 steps.
+
 ## Spot check of indirect accepts (spec section 12)
 
 Each seed plays 4 episodes per training prompt with the kept adapter at temperature 1.0, and 50 of the indirect accepts are checked.
@@ -48,6 +75,7 @@ The stage fails if more than 5 clearly name a different thing.
 | Seed | Bad of 50 | Which |
 |---|---|---|
 | 0 | 2 | "Cyclones" to "Cyclon" (twice) |
+| 1 | 2 | "soft" to "softs", for a five-letter word (twice) |
 
-None of seed 0's 62 indirect accepts was a spelling correction; all were plural variants.
-The "Cyclones" match is the known plural-rule defect described in `rft.md`, and it accounts for 4 of the 2,462 accepts.
+None of the indirect accepts was a spelling correction (62 for seed 0, 61 for seed 1); all were plural variants.
+The "Cyclones" match is the known plural-rule defect described in `rft.md`, and it accounts for 4 of seed 0's 2,462 accepts and none of seed 1's 2,449.

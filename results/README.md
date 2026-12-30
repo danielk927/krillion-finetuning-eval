@@ -24,4 +24,4 @@ After two rounds, three seeds average 214.2 out of 700 (standard deviation 19.7)
 ## `grpo.md`
 
 Validation results for GRPO, which starts from the round-2 RFT adapter.
-Seed 0 scores 290.0 out of 700, against 233.0 for RFT; seeds 1 and 2 are still running.
+Out of 700, seed 0 scores 290.0 against 233.0 for RFT, and seed 1 scores 277.0 against 216.0; seed 2 is still running.
