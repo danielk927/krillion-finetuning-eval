@@ -1,4 +1,4 @@
-"""Atomic training checkpoints for adapters, optimizer state and RNG state."""
+"""Atomic training checkpoints, and the settings record that guards resuming."""
 
 import json
 import os
@@ -8,6 +8,36 @@ import mlx.core as mx
 import numpy as np
 
 CHECKPOINT_FILE = "state.safetensors"
+SETTINGS_FILE = "settings.json"
+
+
+def write_atomic(path: Path, content: str) -> None:
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(content, encoding="utf-8")
+    tmp.replace(path)
+
+
+def check_settings(directory: Path, settings: dict) -> None:
+    """Record the settings of a new run, or raise ValueError if they differ from its record.
+
+    A directory that has files but no record is from before records existed. It is accepted
+    unchecked, and gets no record because its real settings are unknown.
+    """
+    path = directory / SETTINGS_FILE
+    if path.exists():
+        saved = json.loads(path.read_text(encoding="utf-8"))
+        changed = [
+            f"{key}: {saved.get(key)!r} -> {settings.get(key)!r}"
+            for key in sorted(saved.keys() | settings.keys())
+            if saved.get(key) != settings.get(key)
+        ]
+        if changed:
+            raise ValueError(f"{directory} was made with other settings: {', '.join(changed)}")
+    elif directory.exists() and any(directory.iterdir()):
+        print(f"{directory} has no {SETTINGS_FILE}: its settings were not checked", flush=True)
+    else:
+        directory.mkdir(parents=True, exist_ok=True)
+        write_atomic(path, json.dumps(settings, indent=1) + "\n")
 
 
 def save_checkpoint(

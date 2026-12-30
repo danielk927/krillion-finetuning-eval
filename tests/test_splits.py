@@ -138,6 +138,14 @@ def test_sealed_splits_raise_before_touching_files(tmp_path, name):
         splits.load_split(name, tmp_path / "missing")
 
 
+@pytest.mark.parametrize("sealed", ["2026-12-01_p1", "2026-12-26_p1"])
+def test_sealed_ids_listed_as_train_raise_before_reading_parquet(tmp_path, sealed):
+    ids = {"train": ["2026-10-01_p1", sealed]}
+    (tmp_path / "splits.json").write_text(json.dumps(ids))
+    with pytest.raises(PermissionError, match=sealed):
+        splits.load_split("train", tmp_path)
+
+
 def test_load_split_returns_only_requested_answers(tmp_path, monkeypatch):
     prompts = [
         ("2026-10-01", "train question", ["Apple Pie", "Cake"]),

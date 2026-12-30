@@ -75,7 +75,10 @@ def robots_allows(parser: RobotFileParser, url: str) -> bool:
 
 
 class Fetcher:
-    """GET KAG URLs through a gzip cache, obeying robots.txt and a fixed delay."""
+    """GET KAG URLs through a gzip cache, obeying robots.txt and a fixed delay.
+
+    robots.txt is never cached: each Fetcher requests it before its first uncached URL.
+    """
 
     def __init__(
         self,
@@ -92,21 +95,26 @@ class Fetcher:
 
     def get(self, url: str) -> str:
         check_url(url)
+        cached = cache_path(self.cache_dir, url)
+        if cached.exists():
+            return gzip.decompress(cached.read_bytes()).decode("utf-8")
         if not robots_allows(self.robots(), url):
             raise RefusedURL(f"robots.txt disallows {url}")
-        return self._get(url)
+        content = self._request(url)
+        cached.parent.mkdir(parents=True, exist_ok=True)
+        tmp = cached.with_suffix(".tmp")
+        tmp.write_bytes(gzip.compress(content))
+        tmp.replace(cached)
+        return content.decode("utf-8")
 
     def robots(self) -> RobotFileParser:
         if self._robots is None:
             parser = RobotFileParser()
-            parser.parse(self._get(f"{BASE}/robots.txt").splitlines())
+            parser.parse(self._request(f"{BASE}/robots.txt").decode("utf-8").splitlines())
             self._robots = parser
         return self._robots
 
-    def _get(self, url: str) -> str:
-        cached = cache_path(self.cache_dir, url)
-        if cached.exists():
-            return gzip.decompress(cached.read_bytes()).decode("utf-8")
+    def _request(self, url: str) -> bytes:
         for attempt in range(ATTEMPTS):
             status = None
             try:
@@ -121,11 +129,7 @@ class Fetcher:
                 location = response.headers.get("Location")
                 raise FetchError(f"{url}: refusing to follow a {status} redirect to {location}")
             if status == 200:
-                cached.parent.mkdir(parents=True, exist_ok=True)
-                tmp = cached.with_suffix(".tmp")
-                tmp.write_bytes(gzip.compress(response.content))
-                tmp.replace(cached)
-                return response.content.decode("utf-8")
+                return response.content
             if attempt + 1 < ATTEMPTS:
                 self.sleep(BACKOFF_S * (attempt + 1))
         raise FetchError(f"{url}: no 200 after {ATTEMPTS} attempts (last status {status})")
@@ -183,7 +187,10 @@ def parse_chunk(obj: dict) -> list[tuple[str, str, int | None]]:
 
 
 def archive_dates(html: str) -> list[str]:
-    return sorted(set(re.findall(r'href="/answers/(\d{4}-\d{2}-\d{2})/"', html)))
+    dates = sorted(set(re.findall(r'href="/answers/(\d{4}-\d{2}-\d{2})/"', html)))
+    if not dates:
+        raise ValueError("no dive dates in the archive")
+    return dates
 
 
 def dive_number(html: str) -> int:
@@ -195,12 +202,12 @@ def dive_number(html: str) -> int:
 
 
 def prompt_paths(date: str, html: str) -> list[str]:
-    """Prompt page paths in position order (`/answers/<date>/pN/` or `/pN-<slug>/`)."""
+    """The 7 prompt page paths in position order (`/answers/<date>/pN/` or `/pN-<slug>/`)."""
     found = re.findall(rf'href="(/answers/{date}/p([1-9])(?:-[^"/]*)?/)"', html)
     by_position: dict[int, set[str]] = {}
     for path, n in found:
         by_position.setdefault(int(n), set()).add(path)
-    if sorted(by_position) != list(range(1, len(by_position) + 1)) or any(
+    if sorted(by_position) != list(range(1, 8)) or any(
         len(paths) != 1 for paths in by_position.values()
     ):
         raise ValueError(f"{date}: unexpected prompt links {sorted(set(found))}")

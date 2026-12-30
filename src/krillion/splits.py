@@ -151,11 +151,17 @@ def make_splits(data_dir: Path | None = None, results_dir: Path | None = None) -
 def load_split(
     name: Literal["train", "val"], data_dir: Path | None = None
 ) -> tuple[pd.DataFrame, dict[str, AnswerSet]]:
-    """Prompts and answer sets of the train or val split. Test and live are refused."""
+    """Prompts and answer sets of the train or val split. Test and live are refused.
+
+    A sealed prompt id that splits.json lists under train or val is refused too.
+    """
     if name not in ("train", "val"):
         raise PermissionError(f"split {name!r} is sealed")
     data_dir = data_dir or ROOT / "data"
     ids = json.loads((data_dir / "splits.json").read_text())[name]
+    sealed = [pid for pid in ids if split_of(pid.split("_")[0]) in ("test", "live")]
+    if sealed:
+        raise PermissionError(f"splits.json lists sealed prompts under {name!r}: {sealed[:5]}")
     prompts = pd.read_parquet(data_dir / "prompts.parquet", filters=[("prompt_id", "in", ids)])
     prompts = prompts.set_index("prompt_id").loc[ids].reset_index()
     table = pq.read_table(

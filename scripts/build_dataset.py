@@ -1,7 +1,7 @@
 """Build data/prompts.parquet, data/answers.parquet and results/crosscheck.json.
 
 Crawls krillionanswersguide.com politely (one request per second, robots.txt obeyed, every
-response cached gzip-compressed under data/raw/kag/, so a rerun only fetches what is missing)
+page cached gzip-compressed under data/raw/kag/, so a rerun only fetches what is missing)
 and reads the cached wordanswer.today pages without any network access.
 """
 

@@ -2,17 +2,17 @@
 
 import argparse
 import json
-from collections.abc import Callable
 from pathlib import Path
 
 import mlx.core as mx
 import numpy as np
 import pandas as pd
 
-from krillion.game import AnswerSet
+from krillion.checkpoint import check_settings
+from krillion.game import FUZZY_CUTOFF, AnswerSet
 from krillion.metrics import summarize
 from krillion.play import play
-from krillion.policy import MLXPolicy, Policy
+from krillion.policy import MLXPolicy
 from krillion.records import EpisodeRecord, dump_records, load_records
 from krillion.splits import load_split
 
@@ -24,7 +24,9 @@ def shard_paths(out: Path, n_prompts: int) -> list[Path]:
 
 
 def sample_episodes(
-    make_policy: Callable[[], Policy],
+    model: str,
+    adapter: str | None,
+    temp: float,
     prompts: pd.DataFrame,
     answer_sets: dict[str, AnswerSet],
     episodes: int,
@@ -32,6 +34,17 @@ def sample_episodes(
     round_no: int,
     out: Path,
 ) -> list[EpisodeRecord]:
+    settings = {
+        "model": model,
+        # Resolved, because worktrees reach the same runs directory through symlinks.
+        "adapter": str(Path(adapter).resolve()) if adapter else None,
+        "temp": temp,
+        "episodes": episodes,
+        "seed": seed,
+        "round": round_no,
+        "fuzzy_cutoff": FUZZY_CUTOFF,
+    }
+    check_settings(out, settings)
     policy = None
     records = []
     for i, path in enumerate(shard_paths(out, len(prompts))):
@@ -39,7 +52,7 @@ def sample_episodes(
             records.extend(load_records(path))
             continue
         if policy is None:
-            policy = make_policy()
+            policy = MLXPolicy(model, adapter=adapter, temp=temp)
         chunk_seed = np.random.SeedSequence([seed, round_no, i]).generate_state(1)[0]
         mx.random.seed(int(chunk_seed))
         print(f"sampling shard {i + 1}: {path}", flush=True)
@@ -73,7 +86,9 @@ def main() -> None:
 
     prompts, answer_sets = load_split("train")
     records = sample_episodes(
-        lambda: MLXPolicy(args.model, adapter=args.adapter, temp=args.temp),
+        args.model,
+        args.adapter,
+        args.temp,
         prompts,
         answer_sets,
         args.episodes,

@@ -321,7 +321,7 @@ dev = [
 requires-dist = [
     { name = "beautifulsoup4" },
     { name = "lxml" },
-    { name = "mlx" },
+    { name = "mlx", specifier = ">=0.32.4" },
     { name = "mlx-lm" },
     { name = "numpy" },
     { name = "pandas" },

@@ -3,7 +3,12 @@ import numpy as np
 import pytest
 from mlx import nn, optimizers
 
-from krillion.checkpoint import load_checkpoint, restore_mlx_rng, save_checkpoint
+from krillion.checkpoint import (
+    check_settings,
+    load_checkpoint,
+    restore_mlx_rng,
+    save_checkpoint,
+)
 
 
 def test_checkpoint_round_trip_and_interrupted_write(tmp_path, monkeypatch):
@@ -34,6 +39,22 @@ def test_checkpoint_round_trip_and_interrupted_write(tmp_path, monkeypatch):
     restored_numpy = np.random.Generator(np.random.MT19937())
     restored_numpy.bit_generator.state = rng_state["numpy"]
     np.testing.assert_array_equal(restored_numpy.random(10), numpy_rng.random(10))
+
+
+def test_check_settings_records_a_new_run_and_refuses_other_settings(tmp_path):
+    out = tmp_path / "run"
+    check_settings(out, {"init": "a", "seed": 0, "adapter": None})
+    (out / "log.jsonl").write_text("")
+    check_settings(out, {"init": "a", "seed": 0, "adapter": None})
+    with pytest.raises(ValueError, match=r"adapter: None -> 'x', init: 'a' -> 'b'$"):
+        check_settings(out, {"init": "b", "seed": 0, "adapter": "x"})
+
+
+def test_check_settings_accepts_a_run_without_a_record_and_adds_none(tmp_path, capsys):
+    (tmp_path / "summary.json").write_text("{}")
+    check_settings(tmp_path, {"init": "a"})
+    assert "not checked" in capsys.readouterr().out
+    assert [p.name for p in tmp_path.iterdir()] == ["summary.json"]
 
 
 def test_resumed_parameters_equal_uninterrupted_parameters(tmp_path):

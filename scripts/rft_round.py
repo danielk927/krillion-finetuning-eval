@@ -12,7 +12,15 @@ from mlx import nn, optimizers
 from mlx_lm import load
 from sample_episodes import print_sampling_summary, sample_episodes, shard_paths
 
-from krillion.checkpoint import CHECKPOINT_FILE, load_checkpoint, restore_mlx_rng, save_checkpoint
+from krillion.checkpoint import (
+    CHECKPOINT_FILE,
+    check_settings,
+    load_checkpoint,
+    restore_mlx_rng,
+    save_checkpoint,
+    write_atomic,
+)
+from krillion.game import FUZZY_CUTOFF
 from krillion.lora import accumulate_gradients, answer_loss, attach_lora, build_batch, save_adapter
 from krillion.metrics import paired_bootstrap, per_prompt_points, summarize
 from krillion.play import play
@@ -28,18 +36,14 @@ EPOCHS = 2
 CHECKPOINT_EVERY = 25
 
 
-def write_atomic(path: Path, content: str) -> None:
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(content, encoding="utf-8")
-    tmp.replace(path)
-
-
 def make_training_data(model: str, round_no: int, seed: int, out: Path) -> None:
     prompts, answer_sets = load_split("train")
     previous = out.parent / f"rft_s{seed}_r{round_no - 1}" / "adapter"
     adapter = str(previous) if round_no > 1 else None
     records = sample_episodes(
-        lambda: MLXPolicy(model, adapter=adapter, temp=1.0),
+        model,
+        adapter,
+        1.0,
         prompts,
         answer_sets,
         EPISODES,
@@ -171,10 +175,15 @@ def evaluate_val(model: str, path: Path, adapter: Path | None = None):
 
 def run_round(model: str, round_no: int, seed: int, runs: Path) -> dict:
     out = runs / f"rft_s{seed}_r{round_no}"
+    settings = {"model": model, "fuzzy_cutoff": FUZZY_CUTOFF}
+    # The earlier rounds too: this round trains on their samples.
+    for i in range(1, round_no):
+        if (earlier := runs / f"rft_s{seed}_r{i}").exists():
+            check_settings(earlier, settings)
+    check_settings(out, settings)
     summary_path = out / "summary.json"
     if summary_path.exists():
         return json.loads(summary_path.read_text())
-    out.mkdir(parents=True, exist_ok=True)
     if not (out / "train.jsonl").exists():
         make_training_data(model, round_no, seed, out)
     if not (out / "adapter").exists():
