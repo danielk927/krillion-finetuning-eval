@@ -1,6 +1,4 @@
-import pytest
-
-from krillion.text import clean_output, normalize, variants
+from krillion.text import clean_output, normalize
 
 
 def test_normalize_examples():
@@ -15,38 +13,6 @@ def test_normalize_examples():
 
 def test_normalize_keeps_lone_article():
     assert normalize("The") == "the"
-
-
-def test_variants():
-    assert variants("geysers")[0] == "geysers"
-    assert "geyser" in variants("geysers")
-    assert "box" in variants("boxes")
-    assert "cats" in variants("cat")
-    assert "berry" in variants("berries")
-    assert "cities" in variants("city")
-    assert len(set(variants("cat"))) == len(variants("cat"))
-
-
-@pytest.mark.parametrize(
-    ("plural", "singular"),
-    [
-        ("cyclones", "cyclone"),
-        ("miles", "mile"),
-        ("boxes", "box"),
-        ("buses", "bus"),
-        ("quartzes", "quartz"),
-        ("churches", "church"),
-        ("dishes", "dish"),
-        ("potatoes", "potato"),
-    ],
-)
-def test_plural_gives_singular(plural, singular):
-    assert singular in variants(plural)
-
-
-def test_es_is_not_dropped_from_a_stem_that_takes_s():
-    assert "cyclon" not in variants("cyclones")
-    assert "mil" not in variants("miles")
 
 
 def test_clean_output():

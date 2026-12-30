@@ -6,7 +6,7 @@ from typing import Literal
 
 from rapidfuzz import fuzz, process
 
-from krillion.text import clean_output, normalize, variants
+from krillion.text import clean_output, normalize
 
 TIER_POINTS: dict[str, int] = {
     "krillion": 100,
@@ -35,7 +35,7 @@ class Match:
     answer: str | None
     tier: str | None
     points: int
-    how: Literal["exact", "variant", "fuzzy", "none"]
+    how: Literal["exact", "fuzzy", "none"]
 
 
 _MISS = Match("miss", None, None, 0, "none")
@@ -58,20 +58,14 @@ class AnswerSet:
                 index[key] = (answer, tier, points)
         return cls(index)
 
-    def _accept(self, key: str, how: Literal["exact", "variant", "fuzzy"]) -> Match:
+    def _accept(self, key: str, how: Literal["exact", "fuzzy"]) -> Match:
         answer, tier, points = self._index[key]
         return Match("accept", answer, tier, points, how)
 
     def match(self, text: str) -> Match:
         norm = normalize(text)
-        if not norm:
-            return _MISS
         if norm in self._index:
             return self._accept(norm, "exact")
-        hits = [v for v in variants(norm) if v in self._index]
-        if hits:
-            best = max(hits, key=lambda v: self._index[v][2])
-            return self._accept(best, "variant")
         if len(norm) >= FUZZY_MIN_CHARS and self._fuzzy_keys:
             found = process.extractOne(
                 norm, self._fuzzy_keys, scorer=fuzz.ratio, score_cutoff=FUZZY_CUTOFF

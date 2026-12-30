@@ -40,7 +40,7 @@
 - Test: `tests/test_text.py`
 
 **Interfaces:**
-- Produces: `normalize(text: str) -> str`, `variants(norm: str) -> list[str]` (first element is `norm`), `clean_output(raw: str) -> str`.
+- Produces: `normalize(text: str) -> str`, `variants(norm: str) -> list[str]` (first element is `norm`; removed on 2026-12-30, see spec section 6), `clean_output(raw: str) -> str`.
 
 - [ ] **Step 1: Scaffold.** `uv init`-style `pyproject.toml` with the Tech Stack deps (dev group: pytest, ruff), `src` layout, ruff line length 100. `.gitignore`: `data/`, `runs/`, `.venv/`, `__pycache__/`, `*.egg-info`. Run `uv sync`. Expected: environment builds.
 - [ ] **Step 2: Write failing tests** in `tests/test_text.py`:
@@ -67,7 +67,7 @@
   - `prompts.render_state(prompt_text: str, tries: list[Try], tries_left: int) -> str` (the single user message).
 
 - [ ] **Step 1: Write failing tests** (build a fixture `AnswerSet` from rows `("Selters","krillion"), ("Wellhead Brewery","deepcut"), ("7 Up","schooler"), ("Coke","plankton"), ("coke","rare"), ("Geyser","deepcut")`):
-  - `match("selters")` → accept, 100, exact; `match("geysers")` → accept, variant; `match("Wellhed Brewery")` → correction to `"Wellhead Brewery"`, points 0; `match("Cokes")` → accept via variant at the higher tier (60, because `Coke`/`coke` collide and the higher tier wins); `match("Coak")` → miss (shorter than 6, no fuzzy); `match("Zzzyx Soda")` → miss.
+  - `match("selters")` → accept, 100, exact; `match("geysers")` → accept, variant (a miss since 2026-12-30); `match("Wellhed Brewery")` → correction to `"Wellhead Brewery"`, points 0; `match("Cokes")` → accept via variant at the higher tier (60, because `Coke`/`coke` collide and the higher tier wins); `match("Coak")` → miss (shorter than 6, no fuzzy); `match("Zzzyx Soda")` → miss.
   - Episode: submit `"Zzzyx Soda"` → feedback `'Try 1: "Zzzyx Soda" - no echo.'`, not done, tries_left 4; submit `"Wellhed Brewery"` → feedback `'Try 2: "Wellhed Brewery" - did you mean "Wellhead Brewery"? Submit it again to confirm, or try something else.'`; submit `"Wellhed Brewery"` again → done, points 85 (resubmitting the original confirms); a fresh episode where the confirm is the suggested spelling also locks 85.
   - Five misses → done, points 0, tries_left 0; a repeated miss still consumes a try; `submit` after done raises `ValueError`.
   - Accepted feedback reads `'Try N: "X" - accepted: Deep Cut (85 points).'` using display names One in a Krillion, Deep Cut, Rare, Schooler, Too Clever, Plankton.

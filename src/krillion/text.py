@@ -1,4 +1,4 @@
-"""Answer normalization, singular/plural variants and raw model output cleaning."""
+"""Answer normalization and raw model output cleaning."""
 
 import re
 import unicodedata
@@ -25,30 +25,6 @@ def normalize(text: str) -> str:
     folded = folded.translate(_LETTER_FOLDS).translate(_APOSTROPHES).replace("&", " and ")
     collapsed = _NON_ALNUM.sub(" ", folded).strip()
     return _ARTICLE.sub("", collapsed)
-
-
-def variants(norm: str) -> list[str]:
-    """Return `norm` followed by its singular and plural forms (last word only)."""
-    head, _, last = norm.rpartition(" ")
-    prefix = f"{head} " if head else ""
-    forms = [last]
-    if last.endswith("ies") and len(last) > 3:
-        forms.append(last[:-3] + "y")
-    if last.endswith(("ses", "xes", "zes", "ches", "shes", "oes")):
-        forms.append(last[:-2])
-    if last.endswith("s") and not last.endswith("ss") and len(last) > 1:
-        forms.append(last[:-1])
-    if last.endswith("y") and len(last) > 1 and last[-2] not in "aeiou":
-        forms.append(last[:-1] + "ies")
-    if last.endswith(("s", "x", "z", "ch", "sh")):
-        forms.append(last + "es")
-    forms.append(last + "s")
-    out: list[str] = []
-    for form in forms:
-        candidate = prefix + form
-        if form and candidate not in out:
-            out.append(candidate)
-    return out or [norm]
 
 
 def clean_output(raw: str) -> str:

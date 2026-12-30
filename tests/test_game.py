@@ -41,19 +41,21 @@ def test_exact(answers):
     )
 
 
-def test_variant(answers):
-    m = answers.match("geysers")
-    assert (m.kind, m.how, m.answer, m.points) == ("accept", "variant", "Geyser", 85)
+@pytest.mark.parametrize(
+    ("text", "answer"), [("Trolls", "Troll"), ("King", "Kings"), ("bonk", "bonks"), ("", "S")]
+)
+def test_plural_of_a_short_answer_is_a_miss(text, answer):
+    assert AnswerSet.from_rows([(answer, "deepcut")]).match(text).kind == "miss"
+
+
+def test_plural_of_a_long_answer_is_a_correction():
+    m = AnswerSet.from_rows([("Voice messages", "rare")]).match("Voice message")
+    assert (m.kind, m.answer) == ("correction", "Voice messages")
 
 
 def test_correction(answers):
     m = answers.match("Wellhed Brewery")
     assert (m.kind, m.answer, m.points, m.how) == ("correction", "Wellhead Brewery", 0, "fuzzy")
-
-
-def test_variant_collision_higher_tier_wins(answers):
-    m = answers.match("Cokes")
-    assert (m.kind, m.points, m.how) == ("accept", 60, "variant")
 
 
 def test_exact_collision_higher_tier_wins(answers):
@@ -81,16 +83,6 @@ def test_short_key_never_fuzzy_target():
 def test_miss(answers):
     m = answers.match("Zzzyx Soda")
     assert (m.kind, m.answer, m.tier, m.points, m.how) == ("miss", None, None, 0, "none")
-
-
-def test_exact_beats_variant_order():
-    a = AnswerSet.from_rows([("Cats", "plankton"), ("Cat", "krillion")])
-    assert a.match("cats").points == 10
-
-
-def test_variant_highest_points_wins():
-    a = AnswerSet.from_rows([("Cat", "krillion"), ("Cates", "plankton")])
-    assert a.match("cats").points == 100
 
 
 def test_miss_feedback_and_state(answers):
