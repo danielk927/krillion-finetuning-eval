@@ -7,7 +7,11 @@ Validation is greedy with up to 5 tries on 105 prompts, and the dive score is ou
 
 These results use a spelling-correction cutoff of 95 similarity.
 Scores from an earlier run at 90 are in this file's git history and should not be compared with these.
-**The spot check is under review:** seed 2 may have more wrong matches than the limit allows, so no final model has been chosen yet.
+
+> **Superseded, rerun in progress.** Seed 2 failed the spot check: 9 of 50 indirect accepts were wrong, and the limit is 5.
+> They came from the plural rule, for example "Trolls" accepted as the film "Troll", "King" as the card game "Kings", and "bonk" as a five-letter word.
+> The rule was removed on 2026-12-30, and all three seeds are being trained again.
+> Do not compare the numbers below with `rft.md`, which already uses the new rules.
 
 ## Seed 0
 

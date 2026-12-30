@@ -18,11 +18,10 @@ Before the benchmark phase, the latest test dates should be crawled again, becau
 
 ## `rft.md`
 
-Validation results for rejection-sampling fine-tuning, plus the spot check of answers accepted through a correction or plural variant.
-After two rounds, three seeds average 214.2 out of 700 (standard deviation 19.7), against 99.0 for the base model.
+Validation results for rejection-sampling fine-tuning, plus the spot check of answers that were not exact matches.
+After two rounds, three seeds average 210.3 out of 700 (standard deviation 17.9), against 93.3 for the base model.
 
 ## `grpo.md`
 
 Validation results for GRPO, which starts from the round-2 RFT adapter.
-Out of 700, seed 0 scores 290.0 against 233.0 for RFT, seed 1 scores 277.0 against 216.0, and seed 2 scores 273.7 against 193.7.
-The spot check of seed 2 is under review, so no final model has been chosen yet.
+Superseded, rerun in progress: see the note at the top of the file.

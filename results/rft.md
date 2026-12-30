@@ -5,71 +5,67 @@ Each round samples 16 episodes per training prompt at temperature 1.0, keeps up 
 Settings: rank 16, scale 20, top 16 layers, Adam at 1e-5, batch 16, 2 epochs.
 Validation is greedy with up to 5 tries on 105 prompts, and the dive score is out of 700.
 
-These results use a spelling-correction cutoff of 95 similarity.
-An earlier run used 90 and failed the spot check (6 of 50 for seed 2, round 1), so the cutoff was raised and everything was rerun.
-Its scores are in this file's git history and should not be compared with these.
+## Which matching rules these numbers use
 
-## Seed 0: choosing the number of rounds
+All scores below use the current rules: an exact match, or a confirmed correction at 95 similarity or more.
+Two stricter changes led here, each after a failed spot check:
 
-| | Base | Round 1 | Round 2 | Round 3 |
-|---|---|---|---|---|
-| Dive score | 99.0 | 229.7 | **233.0** | 209.7 |
-| Gain over base (95% interval) | | +130.7 (+96.7 to +166.0) | +134.0 (+100.0 to +168.3) | +110.7 (+76.7 to +145.0) |
-| Dive score without any indirect accepts | 93.3 | 229.7 | 226.7 | 204.0 |
-| Score on try 1 only (per prompt) | 13.6 | 27.6 | 26.3 | 25.4 |
-| Deep Cut or better | 1.0% | 6.7% | 6.7% | 6.7% |
-| Rare | 1.9% | 26.7% | 24.8% | 21.9% |
-| Low tier locked in | 85.7% | 54.3% | 57.1% | 52.4% |
-| Nothing accepted | 11.4% | 12.4% | 11.4% | 19.0% |
-| Mean tries | 1.51 | 1.74 | 1.74 | 1.93 |
-| Accepts through a correction or plural variant | 1.1% | 0.0% | 2.2% | 1.2% |
+- **2026-12-29:** the correction cutoff went from 90 to 95, and everything was rerun.
+- **2026-12-30:** the rule that accepted any singular or plural form was removed, after GRPO seed 2 failed (see `grpo.md`).
+  The RFT models were scored again but not retrained, because every RFT round passed its spot check.
+  Between 1.9% and 2.8% of their training examples had been accepted through the plural rule.
 
-No validation points came from spelling corrections in any round.
-Round 3 did not improve on round 2, so **the recipe is two rounds**, and seeds 1 and 2 reuse it.
-Rounds 1 and 2 are too close to separate, and round 2 is the best of three on the same prompts, so its score is probably somewhat optimistic.
+Older scores are in this file's git history and should not be compared with these.
 
-## Seeds 1 and 2: the same recipe
+## Three seeds after two rounds
 
-| | Base | Seed 1, round 1 | Seed 1, round 2 | Seed 2, round 1 | Seed 2, round 2 |
-|---|---|---|---|---|---|
-| Dive score | 99.0 | 181.0 | **216.0** | 186.0 | **193.7** |
-| Gain over base (95% interval) | | +82.0 (+49.3 to +115.7) | +117.0 (+79.7 to +154.3) | +87.0 (+54.0 to +121.0) | +94.7 (+61.7 to +128.3) |
-| Dive score without any indirect accepts | 93.3 | 177.0 | 212.0 | 182.0 | 189.7 |
-| Score on try 1 only (per prompt) | 13.6 | 22.0 | 24.7 | 22.6 | 23.0 |
-| Deep Cut or better | 1.0% | 4.8% | 7.6% | 3.8% | 2.9% |
-| Rare | 1.9% | 16.2% | 21.0% | 18.1% | 24.8% |
-| Low tier locked in | 85.7% | 60.0% | 53.3% | 63.8% | 50.5% |
-| Nothing accepted | 11.4% | 19.0% | 18.1% | 14.3% | 21.9% |
-| Mean tries | 1.51 | 2.01 | 1.96 | 1.71 | 2.08 |
-| Accepts through a correction or plural variant | 1.1% | 1.2% | 1.2% | 1.1% | 1.2% |
-
-No validation points came from spelling corrections here either.
-Round 2 beat round 1 by 35.0 points for seed 1 (+0.3 to +70.7) and by 7.7 for seed 2 (-26.3 to +42.7).
-
-## Three seeds after round 2
-
-| | Seed 0 | Seed 1 | Seed 2 | Mean | Standard deviation |
-|---|---|---|---|---|---|
-| Dive score | 233.0 | 216.0 | 193.7 | **214.2** | 19.7 |
-| Gain over base | +134.0 | +117.0 | +94.7 | +115.2 | 19.7 |
+| | Base | Seed 0 | Seed 1 | Seed 2 | Mean | Standard deviation |
+|---|---|---|---|---|---|---|
+| Dive score | 93.3 | 227.3 | 212.0 | 191.7 | **210.3** | 17.9 |
+| Gain over base (95% interval) | | +134.0 (+101.3 to +167.3) | +118.7 (+81.3 to +156.0) | +98.3 (+65.7 to +132.3) | +117.0 | 17.9 |
+| Score on try 1 only (per prompt) | 12.8 | 26.2 | 24.1 | 22.4 | | |
+| Deep Cut or better | 0.0% | 5.7% | 7.6% | 2.9% | | |
+| Rare | 1.9% | 24.8% | 20.0% | 23.8% | | |
+| Low tier locked in | 85.7% | 57.1% | 53.3% | 51.4% | | |
+| Nothing accepted | 12.4% | 12.4% | 19.0% | 21.9% | | |
+| Mean tries | 1.55 | 1.75 | 2.00 | 2.10 | | |
 
 Every seed beats the base model with an interval clear of zero, so **the RFT gate passes**.
-The guardrail on indirect accepts did not trip: no round-2 model has more than double the base model's share.
 
-## Spot check of indirect accepts (spec section 12)
+## Rounds
 
-The spec samples 50 answers accepted through a correction or plural variant from each round's training episodes, and fails the stage if more than 5 clearly name a different thing.
+| Dive score | Round 1 | Round 2 | Round 3 | Round 2 minus round 1 (95% interval) |
+|---|---|---|---|---|
+| Seed 0 | 229.7 | 227.3 | 204.0 | -2.3 (-33.3 to +29.3) |
+| Seed 1 | 177.0 | 212.0 | not run | +35.0 (+1.7 to +69.7) |
+| Seed 2 | 184.0 | 191.7 | not run | +7.7 (-26.3 to +42.7) |
+| Mean | 196.9 | 210.3 | | |
 
-| Seed | Round | Bad of 50 | Which |
+**The recipe is two rounds.**
+It was fixed on seed 0 under the earlier rules, where round 2 scored 3.3 points above round 1.
+Under the current rules round 1 is 2.3 points ahead on that seed, so following the original stopping rule again would give one round.
+Two rounds were kept, because both gaps are far inside the noise and round 2 is better on the three-seed mean.
+
+## Indirect accepts
+
+The spec asks for an investigation when the share of validation accepts that came through a correction is more than double the base model's.
+The base model now has none, so every such accept was read instead.
+There is one: seed 2, round 2 wrote "Bones marrow", confirmed "Bone marrow", and got 30 points, which is right.
+
+**Spot check (spec section 12).** The spec samples 50 answers accepted indirectly from each round's training episodes, and fails the stage if more than 5 clearly name a different thing.
+The samples were taken under the earlier rules, so nearly all of them are plural matches.
+Two models from different companies (gpt-6.3-astra and gemini-4-neon) labeled all 529 distinct matches independently, without seeing scores or the limit.
+A match counts as wrong if either rater says so for a reason that holds up, including a word that breaks the prompt's own rule, such as four letters where five are asked.
+
+| Seed | Round | Wrong of 50 | Uncertain |
 |---|---|---|---|
-| 0 | 1 | 1 | "Cyclones" to "Cyclon" |
-| 0 | 2 | 2 | "fe" to "Fes" (twice) |
-| 0 | 3 | 5 | "Cyclones" to "Cyclon" (4 times), "fe" to "Fes" |
-| 1 | 1 | 0 | |
-| 1 | 2 | 0 | |
-| 2 | 1 | 0 | |
-| 2 | 2 | 2 | "Bad Bunny" to the song "Bad Bunnies" (twice) |
+| 0 | 1 | 2 | 1 |
+| 0 | 2 | 0 | 5 |
+| 0 | 3 (not used) | 0 | 10 |
+| 1 | 1 | 1 | 0 |
+| 1 | 2 | 2 | 1 |
+| 2 | 1 | 2 | 0 |
+| 2 | 2 | 4 | 0 |
 
-Known defect: "Cyclones" matches "Cyclon", and "miles" matches "Mil", because the plural rule strips "-es" where only "-s" belongs.
-This accounts for 22 accepts in the training samples of this run, on two prompts, and none on validation.
-It should be fixed before the benchmark phase.
+Every round in use passes even if all uncertain matches count as wrong.
+These counts replace earlier ones made by eye by a single reader, which differed by up to 5 per round.
