@@ -10,19 +10,21 @@ Software: mlx 0.33.0, mlx-lm 0.32.2.
 
 Greedy decoding, up to 5 tries, 105 validation prompts (15 dives).
 The dive score is out of 700.
+All scores here were measured again on 2026-12-30 with the current spelling-correction cutoff of 95.
+The base model was chosen on 2026-12-29 with a cutoff of 90, where the three models scored 99.7, 105.7 and 113.7; the decision is the same with either.
 
 | Model | Dive score | Score on try 1 only (per prompt) | Nothing accepted | Low tier locked in | Mean tries |
 |---|---|---|---|---|---|
-| Qwen3.5-4B bf16 | 99.7 | 13.6 | 10.5% | 86.7% | 1.49 |
-| Qwen3.5-4B 8-bit | 105.7 | 14.6 | 10.5% | 85.7% | 1.47 |
-| Qwen3.5-9B 8-bit | 113.7 | 14.4 | 2.9% | 95.2% | 1.23 |
+| Qwen3.5-4B bf16 | 99.0 | 13.6 | 11.4% | 85.7% | 1.51 |
+| Qwen3.5-4B 8-bit | 105.0 | 14.6 | 11.4% | 84.8% | 1.50 |
+| Qwen3.5-9B 8-bit | 108.0 | 14.4 | 3.8% | 95.2% | 1.25 |
 
 Paired bootstrap over prompts, in dive-score points, with 95% intervals:
 
 | Comparison | Difference | Interval |
 |---|---|---|
-| 9B 8-bit minus 4B bf16 | +14.0 | -5.7 to +33.7 |
-| 9B 8-bit minus 4B 8-bit | +8.0 | -11.7 to +27.7 |
+| 9B 8-bit minus 4B bf16 | +9.0 | -7.7 to +24.3 |
+| 9B 8-bit minus 4B 8-bit | +3.0 | -14.3 to +18.7 |
 | 4B 8-bit minus 4B bf16 | +6.0 | -1.3 to +15.3 |
 
 All three models mostly give the most common answer, which locks in 10 points.
@@ -54,14 +56,15 @@ Training needs MLX's built-in gradient for the linear-attention layers (MLX 0.32
 
 ## Headroom on the training prompts
 
-The base model played 16 episodes on each of the 628 training prompts at temperature 1.0 (10,048 episodes).
+The base model played 16 episodes on each of the 628 training prompts at temperature 1.0 (10,048 episodes), and once greedily.
 
 | Measure | Value |
 |---|---|
-| Mean points per episode | 17.5 |
-| Mean best-of-16 points per prompt | 50.1 |
-| Prompts where some episode scored 60 or more | 54.3% |
-| Prompts where some episode scored 85 or more | 23.1% |
-| Accepted answers that came through a correction or plural variant | 3.7% |
+| Greedy points per prompt | 13.0 |
+| Mean points per episode | 17.1 |
+| Mean best-of-16 points per prompt | 49.0 |
+| Prompts where some episode scored 60 or more | 53.8% |
+| Prompts where some episode scored 85 or more | 19.3% |
+| Accepted answers in the 16 episodes that came through a correction or plural variant | 2.8% |
 
 The base model often knows a high-scoring answer but does not lead with it, which is the gap RFT targets.
