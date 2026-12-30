@@ -206,6 +206,11 @@ def test_empty_submission_is_miss(answers):
     assert ep.tries_left == 4 and ep.tries[0].cleaned == "" and ep.tries[0].matched is None
 
 
+@pytest.mark.parametrize("text", ["", "!!!"])
+def test_empty_text_does_not_match_the_answer_s(text):
+    assert AnswerSet.from_rows([("S", "rare")]).match(text).kind == "miss"
+
+
 def test_feedback_quotes_cleaned_text(answers):
     ep = Episode("p", answers)
     fb = ep.submit('**"Zzzyx Soda"**\nbecause')

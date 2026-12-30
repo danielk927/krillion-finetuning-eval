@@ -34,7 +34,7 @@ def variants(norm: str) -> list[str]:
     forms = [last]
     if last.endswith("ies") and len(last) > 3:
         forms.append(last[:-3] + "y")
-    if last.endswith("es") and len(last) > 2:
+    if last.endswith(("ses", "xes", "zes", "ches", "shes", "oes")):
         forms.append(last[:-2])
     if last.endswith("s") and not last.endswith("ss") and len(last) > 1:
         forms.append(last[:-1])

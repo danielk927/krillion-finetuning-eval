@@ -64,6 +64,8 @@ class AnswerSet:
 
     def match(self, text: str) -> Match:
         norm = normalize(text)
+        if not norm:
+            return _MISS
         if norm in self._index:
             return self._accept(norm, "exact")
         hits = [v for v in variants(norm) if v in self._index]
