@@ -30,22 +30,31 @@ Rounds 1 and 2 are too close to separate, and round 2 is the best of three on th
 
 ## Seeds 1 and 2: the same recipe
 
-| | Base | Seed 1, round 1 | Seed 1, round 2 | Seed 2, round 1 |
-|---|---|---|---|---|
-| Dive score | 99.0 | 181.0 | **216.0** | 186.0 |
-| Gain over base (95% interval) | | +82.0 (+49.3 to +115.7) | +117.0 (+79.7 to +154.3) | +87.0 (+54.0 to +121.0) |
-| Dive score without any indirect accepts | 93.3 | 177.0 | 212.0 | 182.0 |
-| Score on try 1 only (per prompt) | 13.6 | 22.0 | 24.7 | 22.6 |
-| Deep Cut or better | 1.0% | 4.8% | 7.6% | 3.8% |
-| Rare | 1.9% | 16.2% | 21.0% | 18.1% |
-| Low tier locked in | 85.7% | 60.0% | 53.3% | 63.8% |
-| Nothing accepted | 11.4% | 19.0% | 18.1% | 14.3% |
-| Mean tries | 1.51 | 2.01 | 1.96 | 1.71 |
-| Accepts through a correction or plural variant | 1.1% | 1.2% | 1.2% | 1.1% |
+| | Base | Seed 1, round 1 | Seed 1, round 2 | Seed 2, round 1 | Seed 2, round 2 |
+|---|---|---|---|---|---|
+| Dive score | 99.0 | 181.0 | **216.0** | 186.0 | **193.7** |
+| Gain over base (95% interval) | | +82.0 (+49.3 to +115.7) | +117.0 (+79.7 to +154.3) | +87.0 (+54.0 to +121.0) | +94.7 (+61.7 to +128.3) |
+| Dive score without any indirect accepts | 93.3 | 177.0 | 212.0 | 182.0 | 189.7 |
+| Score on try 1 only (per prompt) | 13.6 | 22.0 | 24.7 | 22.6 | 23.0 |
+| Deep Cut or better | 1.0% | 4.8% | 7.6% | 3.8% | 2.9% |
+| Rare | 1.9% | 16.2% | 21.0% | 18.1% | 24.8% |
+| Low tier locked in | 85.7% | 60.0% | 53.3% | 63.8% | 50.5% |
+| Nothing accepted | 11.4% | 19.0% | 18.1% | 14.3% | 21.9% |
+| Mean tries | 1.51 | 2.01 | 1.96 | 1.71 | 2.08 |
+| Accepts through a correction or plural variant | 1.1% | 1.2% | 1.2% | 1.1% | 1.2% |
 
-Seed 2, round 2 is still running.
 No validation points came from spelling corrections here either.
-For seed 1, round 2 beat round 1 by 35.0 points (+0.3 to +70.7).
+Round 2 beat round 1 by 35.0 points for seed 1 (+0.3 to +70.7) and by 7.7 for seed 2 (-26.3 to +42.7).
+
+## Three seeds after round 2
+
+| | Seed 0 | Seed 1 | Seed 2 | Mean | Standard deviation |
+|---|---|---|---|---|---|
+| Dive score | 233.0 | 216.0 | 193.7 | **214.2** | 19.7 |
+| Gain over base | +134.0 | +117.0 | +94.7 | +115.2 | 19.7 |
+
+Every seed beats the base model with an interval clear of zero, so **the RFT gate passes**.
+The guardrail on indirect accepts did not trip: no round-2 model has more than double the base model's share.
 
 ## Spot check of indirect accepts (spec section 12)
 
@@ -59,7 +68,8 @@ The spec samples 50 answers accepted through a correction or plural variant from
 | 1 | 1 | 0 | |
 | 1 | 2 | 0 | |
 | 2 | 1 | 0 | |
+| 2 | 2 | 2 | "Bad Bunny" to the song "Bad Bunnies" (twice) |
 
 Known defect: "Cyclones" matches "Cyclon", and "miles" matches "Mil", because the plural rule strips "-es" where only "-s" belongs.
-This accounts for 21 accepts in all RFT samples so far (both cutoffs), on two training prompts, and none on validation.
+This accounts for 22 accepts in the training samples of this run, on two prompts, and none on validation.
 It should be fixed before the benchmark phase.

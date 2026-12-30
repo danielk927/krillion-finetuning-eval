@@ -19,7 +19,7 @@ Before the benchmark phase, the latest test dates should be crawled again, becau
 ## `rft.md`
 
 Validation results for rejection-sampling fine-tuning, plus the spot check of answers accepted through a correction or plural variant.
-Seed 0 scores 233.0 after two rounds, out of 700, against 99.0 for the base model.
+After two rounds, three seeds average 214.2 out of 700 (standard deviation 19.7), against 99.0 for the base model.
 
 ## `grpo.md`
 
