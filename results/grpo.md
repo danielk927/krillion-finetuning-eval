@@ -6,7 +6,7 @@ Settings: Adam at 1e-6, KL penalty 0.04 against the starting model, gradient cli
 Validation is greedy with up to 5 tries on 105 prompts, and the dive score is out of 700.
 
 These results use the current matching rules: an exact match, or a confirmed correction at 95 similarity or more.
-Seeds 1 and 2 are still running.
+Seed 2 is still running.
 
 An earlier run on 2026-12-30 also accepted any singular or plural form.
 Its seed 2 failed the spot check, with 9 of 50 indirect accepts wrong against a limit of 5: "Trolls" for the film "Troll", "King" for the card game "Kings", and "bonk" for the five-letter word "bonks".
@@ -39,9 +39,34 @@ The kept adapter is the best of 9 validation checks on the same 105 prompts, so 
 
 It took 71 minutes and stopped at step 200, after three checks without a new best.
 
+## Seed 1
+
+| | Base | RFT round 2 | RFT fused (step 0) | GRPO (step 225) |
+|---|---|---|---|---|
+| Dive score | 93.3 | 212.0 | 210.7 | **283.3** |
+| Score on try 1 only (per prompt) | 12.8 | 24.1 | 23.5 | 27.2 |
+| Deep Cut or better | 0.0% | 7.6% | 7.6% | 13.3% |
+| Rare | 1.9% | 20.0% | 20.0% | 36.2% |
+| Low tier locked in | 85.7% | 53.3% | 53.3% | 34.3% |
+| Nothing accepted | 12.4% | 19.0% | 19.0% | 16.2% |
+| Mean tries | 1.55 | 2.00 | 2.02 | 2.02 |
+
+| Compared with | GRPO's gain (paired 95% interval) |
+|---|---|
+| Base | +190.0 (+148.0 to +231.3) |
+| RFT round 2 | +71.3 (+34.3 to +108.7) |
+
+GRPO passes its gate on seed 1.
+
+| Step | 0 | 25 | 50 | 75 | 100 | 125 | 150 | 175 | 200 | 225 | 250 | 263 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Dive score | 210.7 | 220.3 | 243.0 | 248.7 | 276.7 | 258.7 | 281.3 | 273.3 | 274.7 | **283.3** | 278.7 | 270.0 |
+
+It took 88 minutes and stopped at step 263, because the 8 episodes of a prompt averaged fewer than 2 distinct first answers over the last 25 steps.
+
 ## Indirect accepts
 
-**Validation:** seed 0 has none at any of its 9 checks, so every point above comes from an exact match.
+**Validation:** none at any check of either seed, so every point above comes from an exact match.
 
 **Spot check (spec section 12).** Each seed plays 4 episodes per training prompt with the kept adapter at temperature 1.0.
 The stage fails if more than 5 of 50 sampled indirect accepts clearly name a different thing.
@@ -50,5 +75,6 @@ With the plural rule gone there are fewer than 50, so all of them are read.
 | Seed | Indirect accepts | Matches |
 |---|---|---|
 | 0 | 9 of 2,441 | "Grand Tetons" to "Grand Teton" (4), "Garlic scapes" to "Garlic scape" (4), "Lamb's Quarter" to "Lamb's quarters" (1) |
+| 1 | 5 of 2,447 | "Stuffed Mushroom" to "Stuffed mushrooms" (4), "adrenal gland" to "Adrenal glands" (1) |
 
-Only "Grand Tetons" is arguable, since it can mean the range rather than the peak, so seed 0 passes either way.
+Only "Grand Tetons" is arguable, since it can mean the range rather than the peak, so both seeds pass either way.
