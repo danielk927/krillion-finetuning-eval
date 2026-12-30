@@ -175,10 +175,12 @@ def evaluate_val(model: str, path: Path, adapter: Path | None = None):
 
 def run_round(model: str, round_no: int, seed: int, runs: Path) -> dict:
     out = runs / f"rft_s{seed}_r{round_no}"
+    settings = {"model": model, "fuzzy_cutoff": FUZZY_CUTOFF}
     # The earlier rounds too: this round trains on their samples.
-    for i in range(1, round_no + 1):
-        settings = {"model": model, "fuzzy_cutoff": FUZZY_CUTOFF}
-        check_settings(runs / f"rft_s{seed}_r{i}", settings)
+    for i in range(1, round_no):
+        if (earlier := runs / f"rft_s{seed}_r{i}").exists():
+            check_settings(earlier, settings)
+    check_settings(out, settings)
     summary_path = out / "summary.json"
     if summary_path.exists():
         return json.loads(summary_path.read_text())

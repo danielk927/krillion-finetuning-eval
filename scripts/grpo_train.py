@@ -1,6 +1,7 @@
 """Train GRPO from a fused model. Validation and checkpoints every 25 steps."""
 
 import argparse
+from pathlib import Path
 
 from mlx_lm import load
 
@@ -26,7 +27,10 @@ def main() -> None:
     if out.exists() and not args.resume:
         parser.error(f"{out} already exists: pass --resume to continue it, or delete it")
     model, tokenizer = load(args.init)
-    check_settings(out, {"init": args.init, "seed": args.seed, "lr": args.lr})
+    init = Path(args.init)
+    # A model id is kept as given; a directory is resolved, because it may be typed differently.
+    source = str(init.resolve()) if init.exists() else args.init
+    check_settings(out, {"init": source, "seed": args.seed, "lr": args.lr})
     train(
         model,
         tokenizer,
