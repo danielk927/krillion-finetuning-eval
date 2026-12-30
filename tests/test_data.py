@@ -102,6 +102,28 @@ def test_fetcher_caches_gzip_and_sleeps_after_each_request(tmp_path):
     assert again.get(page) == "<html>ok</html>"
 
 
+def test_fetcher_requests_robots_once_per_session(tmp_path):
+    robots, pages = f"{kag.BASE}/robots.txt", [f"{kag.BASE}/answers/{n}/" for n in "abc"]
+
+    def session(rules, *urls):
+        bodies = {robots: rules.encode()} | dict.fromkeys(urls, b"page")
+        return FakeSession({url: [FakeResponse(200, body)] for url, body in bodies.items()})
+
+    first = session(ROBOTS, *pages[:2])
+    fetcher = make_fetcher(tmp_path, first)
+    for url in pages[:2]:
+        fetcher.get(url)
+    assert first.calls == [robots, *pages[:2]]
+
+    second = session("User-agent: *\nDisallow: /answers/\n")
+    fetcher = make_fetcher(tmp_path, second)
+    assert fetcher.get(pages[0]) == "page"
+    assert second.calls == []
+    with pytest.raises(kag.RefusedURL):
+        fetcher.get(pages[2])
+    assert second.calls == [robots]
+
+
 def test_fetcher_retries_non_200_then_gives_up(tmp_path):
     good = f"{kag.BASE}/answers/2026-10-11/"
     bad = f"{kag.BASE}/answers/2026-10-12/"
@@ -284,6 +306,7 @@ def kag_site() -> dict[str, str]:
     p1 = f"/answers/{date}/p1-name-a-moon-of-the-planet-zorb/"
     p2 = f"/answers/{date}/p2/"
     p3 = f"/answers/{date}/p3-name-a-canal-on-planet-zorb/"
+    rest = {n: f"/answers/{date}/p{n}/" for n in range(4, 8)}
     archive = (
         f'<p class="archive-yesterday"><a href="/answers/{date}/">Yesterday</a></p>'
         f'<a class="archive-card" href="/answers/{date}/"><span class="eyebrow">DIVE #110</span>'
@@ -296,7 +319,8 @@ def kag_site() -> dict[str, str]:
         f'<article class="prompt-card" id="p1"><h2><a href="{p1}">Moon</a></h2>'
         f'<a class="all-answers" href="{p1}">View all</a></article>'
         f'<article class="prompt-card" id="p3"><h2><a href="{p3}">Canal</a></h2></article>'
-        f'<a href="https://krillion.io/api/reveal?date={date}">official reveal</a>'
+        + "".join(f'<a href="{path}">Canal</a>' for path in rest.values())
+        +         f'<a href="https://krillion.io/api/reveal?date={date}">official reveal</a>'
     )
     base = kag.BASE
     return {
@@ -305,6 +329,10 @@ def kag_site() -> dict[str, str]:
         f"{base}{p1}": kag_prompt_page(date, 1),
         f"{base}{p2}": kag_prompt_page(date, 2),
         f"{base}{p3}": INLINE_PAGE,
+        **{
+            base + path: INLINE_PAGE.replace('data-prompt="p3"', f'data-prompt="p{n}"')
+            for n, path in rest.items()
+        },
         f"{base}{VERSION_PATH}/p1.json": (FIXTURES / "kag_index_inline.json").read_text(),
         f"{base}{VERSION_PATH}/p2.json": (FIXTURES / "kag_index_chunked.json").read_text(),
         f"{base}{VERSION_PATH}/p2/0.json": (FIXTURES / "kag_chunk_0.json").read_text(),
@@ -316,9 +344,7 @@ def test_crawl_walks_archive_to_chunks():
     fetcher = FakeFetcher(kag_site())
     records = kag.crawl(fetcher, log=lambda *a, **k: None)
     assert [(r["date"], r["dive"], r["position"]) for r in records] == [
-        ("2026-11-02", 110, 1),
-        ("2026-11-02", 110, 2),
-        ("2026-11-02", 110, 3),
+        ("2026-11-02", 110, n) for n in range(1, 8)
     ]
     assert records[0]["text"] == "Name a moon of the planet Zorb"
     assert records[0]["rows"] == [
@@ -344,6 +370,19 @@ def test_crawl_walks_archive_to_chunks():
     ]
     assert records[2]["unscored"] == 1
     assert not any("krillion.io" in url for url in fetcher.requested)
+
+
+@pytest.mark.parametrize("positions", [[1, 2, 3, 4, 5, 6], [2, 3, 4, 5, 6, 7], range(1, 9)])
+def test_prompt_paths_requires_positions_1_to_7(positions):
+    links = "".join(f'<a href="/answers/2026-11-02/p{n}/">x</a>' for n in positions)
+    with pytest.raises(ValueError, match="unexpected prompt links"):
+        kag.prompt_paths("2026-11-02", links)
+
+
+def test_crawl_rejects_an_archive_without_dates():
+    fetcher = FakeFetcher({f"{kag.BASE}/archive/": "<html></html>"})
+    with pytest.raises(kag.ParseError, match="/archive/.*no dive dates"):
+        kag.crawl(fetcher, log=lambda *a, **k: None)
 
 
 # --- wordanswer --------------------------------------------------------------
@@ -586,12 +625,10 @@ def test_build_writes_dataset_and_crosscheck(tmp_path):
     answers = pd.read_parquet(root / "data" / "answers.parquet")
     assert prompts["prompt_id"].tolist() == [
         "2026-08-03_p1",
-        "2026-11-02_p1",
-        "2026-11-02_p2",
-        "2026-11-02_p3",
+        *(f"2026-11-02_p{n}" for n in range(1, 8)),
     ]
-    assert prompts["source"].tolist() == ["wordanswer", "kag", "kag", "kag"]
-    assert len(answers) == prompts["n_answers"].sum() == 5 + 4 + 5 + 3
+    assert prompts["source"].tolist() == ["wordanswer"] + ["kag"] * 7
+    assert len(answers) == prompts["n_answers"].sum() == 5 + 4 + 5 + 5 * 3
     assert (root / "data" / "raw" / "wordanswer" / f"krillion-answers__{date}__m.html.gz").exists()
     public_text = (root / "results" / "crosscheck.json").read_text()
     full_text = (root / "data" / "crosscheck_full.json").read_text()
@@ -601,10 +638,9 @@ def test_build_writes_dataset_and_crosscheck(tmp_path):
         assert all("text" not in row for row in public_report[key])
     assert "Name a moon of the planet Zorb" not in public_text
     assert json.loads(full_text) == report
-    assert report["dataset"]["kag_unscored_answers_dropped"] == 2
+    assert report["dataset"]["kag_unscored_answers_dropped"] == 6
     assert report["dataset"]["kag_prompts_with_unscored"] == {
-        "2026-11-02_p2": 1,
-        "2026-11-02_p3": 1,
+        f"2026-11-02_p{n}": 1 for n in range(2, 8)
     }
 
 
