@@ -1,5 +1,9 @@
 # Stage 2: GRPO
 
+> **Superseded.** These numbers use the first matching rule (spelling corrections from 90 similarity).
+> On 2026-12-29 the spot check failed for seed 2, round 1: 6 of 50 accepts clearly named a different thing, and the limit is 5.
+> As the spec requires, the cutoff was raised (to 95) and everything is being rerun, so do not compare these numbers with later ones.
+
 GRPO trains a new LoRA on top of the chosen RFT adapter, which is first fused into the base model.
 Each step plays 8 training prompts with 8 episodes each, and the reward is the episode's points divided by 100.
 Settings: Adam at 1e-6, KL penalty 0.04 against the starting model, gradient clipping at 1.0, validation every 25 steps, at most 300 steps.

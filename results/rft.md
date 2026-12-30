@@ -1,5 +1,9 @@
 # Stage 1: rejection-sampling fine-tuning (RFT)
 
+> **Superseded.** These numbers use the first matching rule (spelling corrections from 90 similarity).
+> On 2026-12-29 the spot check failed for seed 2, round 1: 6 of 50 accepts clearly named a different thing, and the limit is 5.
+> As the spec requires, the cutoff was raised (to 95) and everything is being rerun, so do not compare these numbers with later ones.
+
 Base model: `mlx-community/Qwen3.5-4B-MLX-bf16`.
 Each round samples 16 episodes per training prompt at temperature 1.0, keeps up to 3 accepted answers worth 60+ points per prompt, and trains a fresh LoRA from the base model.
 Settings: rank 16, scale 20, top 16 layers, Adam at 1e-5, batch 16, 2 epochs.
