@@ -5,7 +5,7 @@ description = "Fine-tune and evaluate a small Qwen model on the Krillion trivia 
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "mlx",
+    "mlx>=0.32.4",
     "mlx-lm",
     "pandas",
     "pyarrow",
