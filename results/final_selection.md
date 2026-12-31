@@ -31,7 +31,7 @@ The recipe's expected score is better described by the mean, 293.9, than by the 
 ## Limits
 
 - **Optimism:** the checkpoint, the seed and the number of RFT rounds were all chosen on the same 105 validation prompts.
-  The sealed test set gives the unbiased number.
+  The test set gives the unbiased number, 270.4.
 - **Nothing accepted:** the final model gets no answer accepted on 16.2% of prompts, against 10.5% for the base model.
   It aims for rarer answers and misses more often.
 - **Matching rules:** the simulator accepts plurals and singulars of listed answers, and differences in spacing, because the user reports that the real game does.
@@ -39,6 +39,6 @@ The recipe's expected score is better described by the mean, 293.9, than by the 
 - **Training rule:** GRPO was trained while plurals counted as misses, and was scored again after the rule changed (see `grpo.md`).
 - **Tries:** 5 tries stand in for the game's 25-second window.
 
-## Before the benchmark phase
+## Test result
 
-Crawl the latest test dates again, because tiers seem to keep moving for about two weeks after a dive (see `README.md` in this folder).
+On the test set the final model scores 270.4, against 96.6 for the base model (see `test.md`).

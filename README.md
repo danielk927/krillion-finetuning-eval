@@ -13,7 +13,10 @@ The table shows validation dive scores on 105 prompts, reported as the mean and 
 | Rejection-sampling fine-tuning (RFT) | 214.2 (19.7) |
 | GRPO | 293.9 (11.4) |
 
-The final model is GRPO seed 2 (304.3); validation was also used to choose the checkpoint, so the sealed test set, which has not been used yet, will give the unbiased number.
+The final model is GRPO seed 2 (304.3); validation was also used to choose it, so the test set gives the unbiased number.
+
+**On the 25 test dives (2026-12-01 to 2026-12-25), the final model scores 270.4 and the base model 96.6** (gain +173.8, 95% interval +142.2 to +205.4; one run each, see [results/test.md](results/test.md)).
+
 Full results are in [results/final_selection.md](results/final_selection.md), [results/stage0.md](results/stage0.md), [results/rft.md](results/rft.md) and [results/grpo.md](results/grpo.md).
 
 ## Setup

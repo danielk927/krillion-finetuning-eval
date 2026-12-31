@@ -13,8 +13,8 @@ The leakage filter removed 148 of 776 training prompts (146 by wording, 2 by ans
 Answer and tier agreement between the two data sources on the 67 dives they share, written by `scripts/build_dataset.py`.
 Overall agreement is 98.75%, below the 99% target, so it was investigated before any training.
 Every train and val answer in the overlap agrees (100%), and every mismatch falls between 2026-12-03 and 2026-12-16, inside the sealed test split.
-The wordanswer.today pages were cached on 2026-12-16, so the likely cause is that tiers keep moving for about two weeks after a dive.
-Before the benchmark phase, the latest test dates should be crawled again, because they were also read within days of being played.
+The wordanswer.today pages were cached on 2026-12-16, so those tiers probably moved after that date.
+The test dates were crawled again on 2026-12-31, and no answer or tier had changed since 2026-12-25.
 
 ## `rft.md`
 
@@ -30,3 +30,7 @@ The three seeds average 293.9 out of 700 (standard deviation 11.4), against 214.
 
 The stage gates, the chosen model and its limits.
 The model's files and checksums are in `configs/final_model.json`.
+
+## `test.md`
+
+The plan for the test set, written before it was opened, and the result: 270.4 for the final model, 96.6 for the base model.
