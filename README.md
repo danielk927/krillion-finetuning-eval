@@ -2,11 +2,64 @@
 
 Fine-tune a small Qwen model to play Krillion, a daily trivia game where rarer accepted answers score more, and evaluate it against a game simulator.
 
+## Results so far
+
+A dive is one day's Krillion game: 7 prompts of up to 100 points each, for a maximum of 700.
+The table shows validation dive scores on 105 prompts, reported as the mean and standard deviation across three training seeds.
+
+| Stage | Validation dive score, mean (standard deviation) |
+| --- | --- |
+| Base | 93.3 |
+| Rejection-sampling fine-tuning (RFT) | 210.3 (17.9) |
+| GRPO | 292.6 (8.1) |
+
+The final model is GRPO seed 2 (298.7); validation was also used to choose the checkpoint, so the sealed test set, which has not been used yet, will give the unbiased number.
+Full results are in [results/final_selection.md](results/final_selection.md), [results/stage0.md](results/stage0.md), [results/rft.md](results/rft.md) and [results/grpo.md](results/grpo.md).
+
 ## Setup
 
 ```
 uv sync
 uv run pytest -q
+```
+
+## How to reproduce
+
+Model weights, scraped data and model outputs are not in this repository, so [configs/final_model.json](configs/final_model.json) records the paths and checksums of the final model while the files themselves must be trained locally.
+Timings below are on a 24 GB Apple M5, and `S` is the training seed (`0`, `1` or `2`; the final model is seed `2`).
+Expect similar scores rather than identical ones: the RFT models behind these results were trained before a matching rule was tightened (see [results/rft.md](results/rft.md)), and GRPO started from them.
+
+Build the dataset tables from `krillionanswersguide.com` (crawled at one request per second for uncached pages) and cached `wordanswer.today` pages, then build the splits.
+The `wordanswer.today` pages are not in the repo; `build_dataset.py` defaults to `~/Documents/krillion-model/data/raw` and accepts `--wordanswer-src` (see [AGENTS.md](AGENTS.md)).
+
+```bash
+uv run python scripts/build_dataset.py
+uv run python scripts/make_splits.py
+```
+
+Run rejection-sampling fine-tuning for rounds 1 and 2 on the base model in `configs/base_model.txt` (about 55 minutes per round).
+
+```bash
+uv run python scripts/rft_round.py --round 1 --seed S
+uv run python scripts/rft_round.py --round 2 --seed S
+```
+
+Fuse the round-2 RFT adapter into the base model to produce the starting weights for GRPO.
+
+```bash
+uv run python -m mlx_lm fuse --model "$(cat configs/base_model.txt)" --adapter-path runs/rft_sS_r2/adapter --save-path runs/fused_rft_sS
+```
+
+Run GRPO from the fused model and save the best validation adapter to `runs/grpo_sS/best_adapter` (1 to 2 hours; pass `--resume` to continue an interrupted run).
+
+```bash
+uv run python scripts/grpo_train.py --init runs/fused_rft_sS --seed S
+```
+
+Evaluate the fused model and GRPO adapter on validation and write the episode records (under a minute).
+
+```bash
+uv run python scripts/evaluate.py --model runs/fused_rft_sS --adapter runs/grpo_sS/best_adapter --split val --out runs/grpo_sS_eval/val.jsonl
 ```
 
 ## Design
