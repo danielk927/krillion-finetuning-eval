@@ -34,3 +34,8 @@ The model's files and checksums are in `configs/final_model.json`.
 ## `test.md`
 
 The plan for the test set, written before it was opened, and the result: 270.4 for the final model, 96.6 for the base model.
+
+## `benchmark.md`
+
+Claude, GPT and Gemini models on the same test prompts, next to the base and the fine-tuned Qwen.
+GPT-6.3 Astra is best with 481.6; the Gemini runs are not finished yet.

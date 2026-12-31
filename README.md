@@ -17,6 +17,22 @@ The final model is GRPO seed 2 (304.3); validation was also used to choose it, s
 
 **On the 25 test dives (2026-12-01 to 2026-12-25), the final model scores 270.4 and the base model 96.6** (gain +173.8, 95% interval +142.2 to +205.4; one run each, see [results/test.md](results/test.md)).
 
+### Against frontier models
+
+The same 175 test prompts, played once by each model at medium reasoning effort, without tools or web search.
+The Gemini models are still running; details are in [results/benchmark.md](results/benchmark.md).
+
+| Model | Test dive score |
+| --- | --- |
+| GPT-6.3 Astra | 481.6 |
+| Claude Opus 5.6 | 443.2 |
+| Claude Sonnet 5.6 | 440.2 |
+| GPT-6.2 Sol | 433.6 |
+| Claude Haiku 5.5 | 327.0 |
+| GPT-6 Luna | 287.4 |
+| **Fine-tuned Qwen3.5-4B** | **270.4** |
+| Base Qwen3.5-4B | 96.6 |
+
 Full results are in [results/final_selection.md](results/final_selection.md), [results/stage0.md](results/stage0.md), [results/rft.md](results/rft.md) and [results/grpo.md](results/grpo.md).
 
 ## Setup
