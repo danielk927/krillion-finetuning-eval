@@ -40,7 +40,7 @@
 - Test: `tests/test_text.py`
 
 **Interfaces:**
-- Produces: `normalize(text: str) -> str`, `variants(norm: str) -> list[str]` (first element is `norm`; replaced on 2026-12-30 by `singulars(norm: str) -> list[str]`, see spec section 6), `clean_output(raw: str) -> str`.
+- Produces: `normalize(text: str) -> str`, `variants(norm: str) -> list[str]` (first element is `norm`), `clean_output(raw: str) -> str`.
 
 - [ ] **Step 1: Scaffold.** `uv init`-style `pyproject.toml` with the Tech Stack deps (dev group: pytest, ruff), `src` layout, ruff line length 100. `.gitignore`: `data/`, `runs/`, `.venv/`, `__pycache__/`, `*.egg-info`. Run `uv sync`. Expected: environment builds.
 - [ ] **Step 2: Write failing tests** in `tests/test_text.py`:

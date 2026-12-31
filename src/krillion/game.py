@@ -6,7 +6,7 @@ from typing import Literal
 
 from rapidfuzz import fuzz, process
 
-from krillion.text import clean_output, normalize, singulars
+from krillion.text import clean_output, normalize, variants
 
 TIER_POINTS: dict[str, int] = {
     "krillion": 100,
@@ -47,6 +47,8 @@ class AnswerSet:
     def __init__(self, index: dict[str, tuple[str, str, int]]):
         self._index = index
         self._fuzzy_keys = [k for k in index if len(k) >= FUZZY_MIN_CHARS]
+        by_points = sorted(index, key=lambda k: index[k][2])
+        self._unspaced = {k.replace(" ", ""): k for k in by_points}
 
     @classmethod
     def from_rows(cls, rows: Iterable[tuple[str, str]]) -> "AnswerSet":
@@ -64,11 +66,16 @@ class AnswerSet:
 
     def match(self, text: str) -> Match:
         norm = normalize(text)
+        if not norm:
+            return _MISS
         if norm in self._index:
             return self._accept(norm, "exact")
-        hits = [s for s in singulars(norm) if s in self._index]
+        hits = [v for v in variants(norm) if v in self._index]
         if hits:
-            return self._accept(max(hits, key=lambda s: self._index[s][2]), "variant")
+            return self._accept(max(hits, key=lambda v: self._index[v][2]), "variant")
+        unspaced = norm.replace(" ", "")
+        if unspaced in self._unspaced:
+            return self._accept(self._unspaced[unspaced], "fuzzy")
         if len(norm) >= FUZZY_MIN_CHARS and self._fuzzy_keys:
             found = process.extractOne(
                 norm, self._fuzzy_keys, scorer=fuzz.ratio, score_cutoff=FUZZY_CUTOFF

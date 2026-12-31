@@ -113,8 +113,8 @@ The simulator is the single source of truth for scoring, used for training rewar
 1. Clean the raw model output identically for every model: take the first non-empty line, strip wrapping quotes and markdown, strip trailing punctuation, cap at 256 characters.
 2. Normalize: Unicode accent folding, lowercase, punctuation to spaces, collapse whitespace, drop a leading "the", "a" or "an".
 3. Exact match against the normalized answer set: accept.
-4. Plural of a listed singular ("Spiders" for "Spider", last word only): accept, because the user confirmed that the real game does this. The reverse (a singular for a listed plural) was accepted until 2026-12-30 and now has to pass step 5: how the real game treats it is unknown, and it caused most of the bad matches in a failed spot check (section 12), such as "King" for "Kings".
-5. Fuzzy match (character similarity ≥ 95, raised from 90 on 2026-12-29 after a failed spot-check (section 12), answers of 6+ characters): return a correction to the best match, without accepting.
+4. Singular/plural variant ("Spiders" for "Spider", "King" for "Kings", last word only) or a difference in spacing only ("KitKat" for "Kit Kat"): accept. The plural rule was removed for part of 2026-12-30 after a failed spot check (section 12) and restored when the user reported that the real game accepts both directions.
+5. Fuzzy match (character similarity ≥ 95, raised from 90 on 2026-12-29 after a failed spot-check (section 12), answers of 6+ characters): return a correction to the best match, without accepting. A wider limit of one or two letters was tried on saved games on 2026-12-30 and rejected, because it turned real but unlisted answers into listed ones ("Javanese" into "Japanese", "Volleyball" into "Jollyball").
 6. Otherwise: miss ("no echo").
 
 After a correction, resubmitting either the suggested answer or the original text confirms the suggestion and accepts it.

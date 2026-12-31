@@ -56,14 +56,23 @@ def test_plural_highest_points_wins():
     assert a.match("axes").points == 100
 
 
-@pytest.mark.parametrize(("text", "answer"), [("King", "Kings"), ("bonk", "bonks"), ("", "S")])
-def test_singular_of_a_short_listed_plural_is_a_miss(text, answer):
-    assert AnswerSet.from_rows([(answer, "deepcut")]).match(text).kind == "miss"
+@pytest.mark.parametrize(
+    ("text", "answer"), [("King", "Kings"), ("City", "Cities"), ("Voice message", "Voice messages")]
+)
+def test_singular_of_a_listed_plural_is_accepted(text, answer):
+    m = AnswerSet.from_rows([(answer, "deepcut")]).match(text)
+    assert (m.kind, m.how, m.answer) == ("accept", "variant", answer)
 
 
-def test_singular_of_a_long_listed_plural_is_a_correction():
-    m = AnswerSet.from_rows([("Voice messages", "rare")]).match("Voice message")
-    assert (m.kind, m.answer) == ("correction", "Voice messages")
+@pytest.mark.parametrize(("text", "answer"), [("KitKat", "Kit Kat"), ("V-Sync", "VSync")])
+def test_spacing_does_not_matter(text, answer):
+    m = AnswerSet.from_rows([(answer, "deepcut")]).match(text)
+    assert (m.kind, m.how, m.answer, m.points) == ("accept", "fuzzy", answer, 85)
+
+
+def test_spacing_collision_higher_tier_wins():
+    a = AnswerSet.from_rows([("Kit Kat", "krillion"), ("Ki tKat", "plankton")])
+    assert a.match("KitKat").points == 100
 
 
 def test_correction(answers):
