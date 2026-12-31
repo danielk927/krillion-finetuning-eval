@@ -1,0 +1,16 @@
+{
+ "effort": "medium",
+ "local": [
+  {"name": "Fine-tuned Qwen3.5-4B", "val": "runs/final_rules_val/grpo2.jsonl", "test": "runs/test/final.jsonl"},
+  {"name": "Base Qwen3.5-4B", "val": "runs/final_rules_val/base.jsonl", "test": "runs/test/base.jsonl"}
+ ],
+ "models": [
+  {"name": "Claude Opus 5.6", "cli": "claude", "model": "claude-opus-5-6"},
+  {"name": "Claude Sonnet 5.6", "cli": "claude", "model": "claude-sonnet-5-6"},
+  {"name": "Claude Haiku 5.5", "cli": "claude", "model": "claude-haiku-5-5"},
+  {"name": "GPT-6.3 Astra", "cli": "codex", "model": "gpt-6.3-astra"},
+  {"name": "GPT-6.2 Sol", "cli": "codex", "model": "gpt-6.2-sol"},
+  {"name": "GPT-6 Luna", "cli": "codex", "model": "gpt-6-luna"},
+  {"name": "Gemini 4 Neon", "cli": "agy", "model": "gemini-4-neon"}
+ ]
+}
