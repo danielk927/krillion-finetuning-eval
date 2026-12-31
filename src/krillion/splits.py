@@ -1,6 +1,7 @@
-"""Date splits with a leakage filter, and the sealed loader that training and validation use.
+"""Date splits with a leakage filter, and the sealed loader.
 
-Only `load_split` hands prompts to training and validation code, and it refuses test and live.
+Only `load_split` hands out prompts. It always refuses live, and refuses test unless the caller
+unseals it, which only `scripts/evaluate.py --split test` does.
 `make_splits` is the one place that reads test prompts and answers, to filter train leakage.
 """
 
@@ -149,19 +150,19 @@ def make_splits(data_dir: Path | None = None, results_dir: Path | None = None) -
 
 
 def load_split(
-    name: Literal["train", "val"], data_dir: Path | None = None
+    name: Literal["train", "val", "test"], data_dir: Path | None = None, unseal: bool = False
 ) -> tuple[pd.DataFrame, dict[str, AnswerSet]]:
-    """Prompts and answer sets of the train or val split. Test and live are refused.
+    """Prompts and answer sets of one split. Live is refused, and so is test unless unsealed.
 
-    A sealed prompt id that splits.json lists under train or val is refused too.
+    A prompt id that splits.json lists under the wrong split is refused too.
     """
-    if name not in ("train", "val"):
+    if name not in ("train", "val") and not (name == "test" and unseal):
         raise PermissionError(f"split {name!r} is sealed")
     data_dir = data_dir or ROOT / "data"
     ids = json.loads((data_dir / "splits.json").read_text())[name]
-    sealed = [pid for pid in ids if split_of(pid.split("_")[0]) in ("test", "live")]
-    if sealed:
-        raise PermissionError(f"splits.json lists sealed prompts under {name!r}: {sealed[:5]}")
+    wrong = [pid for pid in ids if split_of(pid.split("_")[0]) != name]
+    if wrong:
+        raise PermissionError(f"splits.json lists other prompts under {name!r}: {wrong[:5]}")
     prompts = pd.read_parquet(data_dir / "prompts.parquet", filters=[("prompt_id", "in", ids)])
     prompts = prompts.set_index("prompt_id").loc[ids].reset_index()
     table = pq.read_table(

@@ -168,3 +168,18 @@ def test_load_split_returns_only_requested_answers(tmp_path, monkeypatch):
     assert seen[-1] == [("prompt_id", "in", ["2026-11-20_p1"])]
     frame, sets = splits.load_split("train", data)
     assert list(sets) == ["2026-10-01_p1"]
+
+
+def test_test_split_loads_only_when_unsealed(tmp_path):
+    prompts = [
+        ("2026-11-20", "val question", ["Dog", "Cat"]),
+        ("2026-12-10", "test question", ["Secret", "Hidden"]),
+        ("2026-12-26", "live question", ["Later", "Soon"]),
+    ]
+    data, _, _, _ = run(tmp_path, prompts)
+    with pytest.raises(PermissionError):
+        splits.load_split("test", data)
+    with pytest.raises(PermissionError):
+        splits.load_split("live", data, unseal=True)
+    frame, sets = splits.load_split("test", data, unseal=True)
+    assert list(frame["prompt_id"]) == list(sets) == ["2026-12-10_p1"]
