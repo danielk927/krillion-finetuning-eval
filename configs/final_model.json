@@ -40,7 +40,7 @@
   "tries": 5,
   "decoding": "greedy",
   "fuzzy_cutoff": 95,
-  "code_commit": "920031f"
+  "code_commit": "cc61ab7"
  },
  "val_dive_score": 298.67
 }

@@ -19,12 +19,12 @@ Before the benchmark phase, the latest test dates should be crawled again, becau
 ## `rft.md`
 
 Validation results for rejection-sampling fine-tuning, plus the spot check of answers that were not exact matches.
-After two rounds, three seeds average 210.3 out of 700 (standard deviation 17.9), against 93.3 for the base model.
+After two rounds, three seeds average 212.9 out of 700 (standard deviation 19.7), against 93.3 for the base model.
 
 ## `grpo.md`
 
 Validation results for GRPO, which starts from the round-2 RFT adapter.
-The three seeds average 292.6 out of 700 (standard deviation 8.1), against 210.3 for RFT and 93.3 for the base model.
+The three seeds average 292.6 out of 700 (standard deviation 8.1), against 212.9 for RFT and 93.3 for the base model.
 
 ## `final_selection.md`
 
