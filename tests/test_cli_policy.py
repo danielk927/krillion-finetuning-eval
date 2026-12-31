@@ -3,7 +3,7 @@ import json
 import pytest
 
 from krillion import cli_policy
-from krillion.cli_policy import CLIPolicy, Reply, parse_claude, parse_codex
+from krillion.cli_policy import CLIPolicy, Reply, parse_agy, parse_claude, parse_codex
 
 
 def lines(*events):
@@ -31,6 +31,8 @@ def test_parse_claude_flags_tools_and_errors():
     usage = {"input_tokens": 1, "output_tokens": 1}
     ok = {"is_error": False, "result": "x", "num_turns": 2, "usage": usage}
     assert parse_claude(lines(ok)).used_tool
+    searched = usage | {"server_tool_use": {"web_search_requests": 1}}
+    assert parse_claude(lines(ok | {"num_turns": 1, "usage": searched})).used_tool
     with pytest.raises(cli_policy.CallFailed, match="limit reached"):
         parse_claude(lines({"is_error": True, "result": "limit reached", "usage": usage}))
 
@@ -51,8 +53,24 @@ def test_parse_codex_takes_the_final_answer():
 def test_parse_codex_flags_tools_and_unfinished_turns():
     tool = {"type": "item.completed", "item": {"type": "command_execution"}}
     assert parse_codex(lines(tool, message("Selters"), DONE)).used_tool
+    started = {"type": "item.started", "item": {"type": "web_search"}}
+    assert parse_codex(lines(started, message("Selters"), DONE)).used_tool
     with pytest.raises(cli_policy.CallFailed):
         parse_codex(lines({"type": "turn.failed", "error": {"message": "limit reached"}}))
+
+
+def step(kind):
+    return {"event": "step_update", "step_update": {"step_type": kind, "state": "DONE"}}
+
+
+def test_parse_agy():
+    usage = {"input_tokens": 9, "output_tokens": 3, "cache_read_tokens": 2}
+    ok = {"event": "result", "result": {"status": "SUCCESS", "response": "Mars\n", "usage": usage}}
+    steps = [step("user_input"), step("agent_response")]
+    assert parse_agy(lines(*steps, ok)) == Reply("Mars", 11, 3, used_tool=False)
+    assert parse_agy(lines(*steps, step("tool"), ok)).used_tool
+    with pytest.raises(cli_policy.CallFailed, match="limit reached"):
+        parse_agy(lines({"event": "result", "result": {"status": "ERROR", "error": "limit reached"}}))
 
 
 def policy(tmp_path, monkeypatch, replies):
@@ -95,3 +113,15 @@ def test_three_failures_stop_the_run_but_keep_finished_answers(tmp_path, monkeyp
     again, asked = policy(tmp_path, monkeypatch, [Reply("b", 1, 1, False)])
     assert again.answer(["s1", "s2"]) == ["a", "b"]
     assert asked == ["s2"]
+
+
+def test_half_a_line_from_a_killed_run_is_asked_again(tmp_path, monkeypatch):
+    first, _ = policy(tmp_path, monkeypatch, [Reply("a", 1, 1, False)])
+    first.answer(["s1"])
+    with first.calls.open("a") as f:
+        f.write('{"state": "s2", "te')
+    second, _ = policy(tmp_path, monkeypatch, [Reply("b", 1, 1, False)])
+    assert second.answer(["s1", "s2"]) == ["a", "b"]
+    third, asked = policy(tmp_path, monkeypatch, [])
+    assert third.answer(["s1", "s2"]) == ["a", "b"]
+    assert asked == []

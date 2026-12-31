@@ -1,7 +1,7 @@
 """Date splits with a leakage filter, and the sealed loader.
 
 Only `load_split` hands out prompts. It always refuses live, and refuses test unless the caller
-unseals it, which only `scripts/evaluate.py --split test` does.
+unseals it, which only `--split test` in `scripts/evaluate.py` and `scripts/benchmark.py` does.
 `make_splits` is the one place that reads test prompts and answers, to filter train leakage.
 """
 

@@ -25,14 +25,14 @@ The frontier models run through the user's own subscriptions (user's decision), 
 |---|---|
 | Anthropic (`claude`) | Opus 5.6, Sonnet 5.6, Haiku 5.5 |
 | OpenAI (`codex`) | GPT-6.3 Astra, GPT-6.2 Sol, GPT-6 Luna |
-| Google (`agy`) | Gemini 4 Neon and smaller Gemini models |
+| Google (`agy`) | Gemini 4 Carbon, Gemini 4 Neon, Gemini Helium |
 | Local (MLX) | base Qwen3.5-4B, fine-tuned Qwen3.5-4B (already run, see `results/test.md`) |
 
 Reasoning effort is `medium` for every frontier model.
 
 ## Approaches considered
 
-1. **Command-line apps, one process per try (chosen).** Uses the subscriptions and gives a fresh conversation each time. The apps add a short system prompt of their own, which cannot be removed completely.
+1. **Command-line apps, one process per try (chosen).** Uses the subscriptions and gives a fresh conversation each time. The apps add text of their own, which cannot be removed completely: a request is about 900 tokens with `claude`, 3,900 with `codex` and 11,000 with `agy`, of which under 200 are the game.
 2. **Paid APIs.** Cleaner, because there would be no app text, but it needs keys and costs money per call.
 3. **Agents that play the whole benchmark in one conversation.** Fewest calls, but earlier prompts would influence later ones, and the message would differ from what Qwen sees.
 
@@ -49,3 +49,11 @@ Reasoning effort is `medium` for every frontier model.
 - The fine-tuned Qwen practiced this game on 628 older prompts. The frontier models only get the rules in the message.
 - Models may know something about December 2026 if their training data reaches that far.
 - The real game allows 25 seconds per prompt. The simulator allows 5 tries instead, so slow models are not penalized.
+
+## How personal information and tools are kept out
+
+- **`claude`:** `--safe-mode`, no tools, no MCP servers, and a one-line system prompt.
+- **`codex`:** its own home folder in the run folder, which shares only the login through a link; tool features are switched off, and any call that still happens fails.
+- **`agy`:** an agent without tools, inside the macOS sandbox, which hides the user's rules file and blocks writing to the user's chat history.
+
+A tool or search event in the output of any app makes the harness throw that answer away.

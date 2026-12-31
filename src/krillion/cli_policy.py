@@ -46,6 +46,9 @@ _CODEX_OFF = [
 ]
 
 
+Command = tuple[list[str], dict[str, str]]
+
+
 class CallFailed(RuntimeError):
     """The app gave no usable answer."""
 
@@ -72,7 +75,8 @@ def parse_claude(stdout: str) -> Reply:
         usage.get(k, 0)
         for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
     )
-    return Reply(event["result"], read, usage["output_tokens"], event["num_turns"] > 1)
+    used_tool = event["num_turns"] > 1 or any(usage.get("server_tool_use", {}).values())
+    return Reply(event["result"], read, usage["output_tokens"], used_tool)
 
 
 def parse_codex(stdout: str) -> Reply:
@@ -87,11 +91,30 @@ def parse_codex(stdout: str) -> Reply:
     if not answers or not done:
         raise CallFailed(stdout[-500:])
     usage = done[-1]["usage"]
-    used_tool = any(i["type"] not in ("agent_message", "reasoning", "error") for i in items)
+    used_tool = any(
+        e["item"]["type"] not in ("agent_message", "reasoning", "error")
+        for e in events
+        if e["type"].startswith("item.")
+    )
     return Reply(answers[-1], usage["input_tokens"], usage["output_tokens"], used_tool)
 
 
-def _claude_command(model: str, effort: str, home: Path) -> tuple[list[str], dict[str, str]]:
+def parse_agy(stdout: str) -> Reply:
+    events = _events(stdout)
+    if not events or events[-1].get("result", {}).get("status") != "SUCCESS":
+        raise CallFailed(stdout[-500:])
+    result = events[-1]["result"]
+    usage = result["usage"]
+    read = usage["input_tokens"] + usage["cache_read_tokens"]
+    used_tool = any(
+        e["step_update"]["step_type"] not in ("user_input", "agent_response")
+        for e in events
+        if e["event"] == "step_update"
+    )
+    return Reply(result["response"].strip(), read, usage["output_tokens"], used_tool)
+
+
+def _claude_command(model: str, effort: str, home: Path, cwd: Path) -> Command:
     command = ["claude", "-p", "--model", model, "--effort", effort, "--safe-mode", "--no-chrome"]
     command += ["--tools", "", "--strict-mcp-config", "--disable-slash-commands"]
     command += ["--no-session-persistence", "--system-prompt", SYSTEM_PROMPT]
@@ -99,7 +122,7 @@ def _claude_command(model: str, effort: str, home: Path) -> tuple[list[str], dic
     return command, {"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "DISABLE_AUTOUPDATER": "1"}
 
 
-def _codex_command(model: str, effort: str, home: Path) -> tuple[list[str], dict[str, str]]:
+def _codex_command(model: str, effort: str, home: Path, cwd: Path) -> Command:
     # A home of its own hides the user's AGENTS.md, skills and config. Only the login is shared.
     (home / ".codex").mkdir(parents=True, exist_ok=True)
     login = home / ".codex" / "auth.json"
@@ -115,9 +138,30 @@ def _codex_command(model: str, effort: str, home: Path) -> tuple[list[str], dict
     return [*command, "-"], {"HOME": str(home)}
 
 
+def _agy_command(model: str, effort: str, home: Path, cwd: Path) -> Command:
+    # An agent without tools replaces the app's coding agent and most of its system prompt.
+    agent = cwd / ".agents" / "agents" / "player.md"
+    agent.parent.mkdir(parents=True)
+    agent.write_text(
+        f"---\nname: player\ndescription: Answers.\ntools: []\n---\n{SYSTEM_PROMPT}\n"
+    )
+    # The login only works from the real home, so the macOS sandbox hides the user's rules there
+    # and keeps these conversations out of the user's history.
+    gemini = Path.home() / ".gemini"
+    rules = [json.dumps(str((gemini / name).resolve())) for name in ("AGENTS.md", "GEMINI.md")]
+    history = [f"antigravity-cli/{name}" for name in ("conversation", "brain", "implicit")]
+    profile = "(version 1)(allow default)"
+    profile += "".join(f"(deny file-read-data (literal {path}))" for path in rules)
+    profile += "".join(f'(deny file-write* (regex #"^{gemini}/{path}"))' for path in history)
+    command = ["sandbox-exec", "-p", profile, "agy", "--agent", "player", "--no-server"]
+    command += ["--model", f"{model}-{effort}", "--disable-slash-commands"]
+    return [*command, "--output-format", "stream-json"], {}
+
+
 CLIS: dict[str, tuple[Callable, Callable[[str], Reply]]] = {
     "claude": (_claude_command, parse_claude),
     "codex": (_codex_command, parse_codex),
+    "agy": (_agy_command, parse_agy),
 }
 
 
@@ -130,15 +174,20 @@ class CLIPolicy:
         self.workers = workers
         build, self._parse = CLIS[cli]
         home = (self.calls.parent / f"home_{cli}").resolve()
-        self._command, extra = build(model, effort, home)
+        self._cwd = tempfile.TemporaryDirectory()
+        self._command, extra = build(model, effort, home, Path(self._cwd.name))
         self._env = {k: os.environ[k] for k in ("HOME", "PATH", "USER")} | {"TERM": "dumb"} | extra
         self._lock = threading.Lock()
         self._saved: dict[str, str] = {}
         if self.calls.exists():
-            for line in self.calls.read_text(encoding="utf-8").split("\n"):
-                if line:
-                    row = json.loads(line)
-                    self._saved[row["state"]] = row["text"]
+            # A killed run can leave half a line at the end. That answer is asked again.
+            text = self.calls.read_text(encoding="utf-8")
+            whole = text[: text.rfind("\n") + 1]
+            if whole != text:
+                self.calls.write_text(whole, encoding="utf-8")
+            for line in whole.split("\n")[:-1]:
+                row = json.loads(line)
+                self._saved[row["state"]] = row["text"]
 
     def answer(self, states: list[str]) -> list[str]:
         with ThreadPoolExecutor(self.workers) as pool:
@@ -170,20 +219,19 @@ class CLIPolicy:
         return reply.text
 
     def _ask(self, state: str) -> Reply:
-        with tempfile.TemporaryDirectory() as empty:
-            try:
-                done = subprocess.run(
-                    self._command,
-                    input=state,
-                    capture_output=True,
-                    encoding="utf-8",
-                    env=self._env,
-                    cwd=empty,
-                    timeout=TIMEOUT_S,
-                    check=False,
-                )
-            except subprocess.TimeoutExpired as err:
-                raise CallFailed(f"no answer after {TIMEOUT_S:.0f} s") from err
+        try:
+            done = subprocess.run(
+                self._command,
+                input=state,
+                capture_output=True,
+                encoding="utf-8",
+                env=self._env,
+                cwd=self._cwd.name,
+                timeout=TIMEOUT_S,
+                check=False,
+            )
+        except subprocess.TimeoutExpired as err:
+            raise CallFailed(f"no answer after {TIMEOUT_S:.0f} s") from err
         try:
             return self._parse(done.stdout)
         except CallFailed as err:

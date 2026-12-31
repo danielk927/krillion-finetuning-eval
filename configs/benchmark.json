@@ -11,6 +11,8 @@
   {"name": "GPT-6.3 Astra", "cli": "codex", "model": "gpt-6.3-astra"},
   {"name": "GPT-6.2 Sol", "cli": "codex", "model": "gpt-6.2-sol"},
   {"name": "GPT-6 Luna", "cli": "codex", "model": "gpt-6-luna"},
-  {"name": "Gemini 4 Neon", "cli": "agy", "model": "gemini-4-neon"}
+  {"name": "Gemini 4 Carbon", "cli": "agy", "model": "gemini-4-carbon"},
+  {"name": "Gemini 4 Neon", "cli": "agy", "model": "gemini-4-neon"},
+  {"name": "Gemini Helium", "cli": "agy", "model": "gemini-helium"}
  ]
 }

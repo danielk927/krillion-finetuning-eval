@@ -33,10 +33,10 @@ def main() -> None:
         prompts = prompts.head(args.limit)
     out = ROOT / "runs" / "bench" / (f"{args.split}{args.limit or ''}_{config['effort']}")
 
-    def run(model: dict) -> None:
+    def run(model: dict) -> bool:
         folder = out / model["model"]
         if (folder / "records.jsonl").exists():
-            return
+            return True
         policy = CLIPolicy(
             model["cli"], model["model"], config["effort"], folder / "calls.jsonl", args.workers
         )
@@ -48,13 +48,14 @@ def main() -> None:
             records = play(policy, prompts, answer_sets, log=log)
         except CallFailed as err:
             log(f"stopped, run again to continue: {err}")
-            return
+            return False
         dump_records(records, folder / "records.jsonl")
         log("finished")
+        return True
 
     models = [m for m in config["models"] if not args.only or m["model"] in args.only]
     with ThreadPoolExecutor(len(models)) as pool:
-        list(pool.map(run, models))
+        finished = list(pool.map(run, models))
 
     runs, seconds = {}, {}
     for local in config["local"]:
@@ -67,6 +68,8 @@ def main() -> None:
             with (folder / "calls.jsonl").open(encoding="utf-8") as f:
                 seconds[model["name"]] = statistics.median(json.loads(x)["seconds"] for x in f)
     print(leaderboard(runs, seconds, config["local"][0]["name"]))
+    if not all(finished):
+        raise SystemExit("some models are not finished")
 
 
 if __name__ == "__main__":
