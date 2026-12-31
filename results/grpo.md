@@ -6,12 +6,26 @@ Settings: Adam at 1e-6, KL penalty 0.04 against the starting model, gradient cli
 Validation is greedy with up to 5 tries on 105 prompts, and the dive score is out of 700.
 
 These results use the current matching rules: an exact match, or a confirmed correction at 95 similarity or more.
-Seed 2 is still running.
 
 An earlier run on 2026-12-30 also accepted any singular or plural form.
 Its seed 2 failed the spot check, with 9 of 50 indirect accepts wrong against a limit of 5: "Trolls" for the film "Troll", "King" for the card game "Kings", and "bonk" for the five-letter word "bonks".
 All of the wrong matches came from the plural rule, so the rule was removed and all three seeds were trained again.
 The earlier scores are in this file's git history and should not be compared with these.
+
+## Three seeds
+
+| | RFT round 2 | GRPO | GRPO minus RFT (95% interval) | GRPO minus base (95% interval) |
+|---|---|---|---|---|
+| Seed 0 | 227.3 | 295.7 | +68.3 (+33.3 to +105.3) | +202.3 (+166.3 to +238.3) |
+| Seed 1 | 212.0 | 283.3 | +71.3 (+34.3 to +108.7) | +190.0 (+148.0 to +231.3) |
+| Seed 2 | 191.7 | 298.7 | +107.0 (+65.3 to +149.0) | +205.3 (+165.3 to +244.7) |
+| Mean (standard deviation) | 210.3 (17.9) | **292.6** (8.1) | +82.2 (+61.2 to +104.3) | +199.2 (+171.6 to +226.6) |
+
+The base model scores 93.3.
+The intervals in the last row average each prompt's score over the three seeds first, so they cover the choice of prompts but not the choice of seeds.
+**The GRPO gate passes** on the three-seed mean, and on each seed alone.
+
+Each kept adapter is the best of 9 to 13 validation checks on the same 105 prompts, so these scores are probably somewhat optimistic.
 
 ## Seed 0
 
@@ -29,9 +43,6 @@ The earlier scores are in this file's git history and should not be compared wit
 |---|---|
 | Base | +202.3 (+166.3 to +238.3) |
 | RFT round 2 | +68.3 (+33.3 to +105.3) |
-
-GRPO passes its gate on seed 0.
-The kept adapter is the best of 9 validation checks on the same 105 prompts, so its score is probably somewhat optimistic.
 
 | Step | 0 | 25 | 50 | 75 | 100 | 125 | 150 | 175 | 200 |
 |---|---|---|---|---|---|---|---|---|---|
@@ -56,17 +67,35 @@ It took 71 minutes and stopped at step 200, after three checks without a new bes
 | Base | +190.0 (+148.0 to +231.3) |
 | RFT round 2 | +71.3 (+34.3 to +108.7) |
 
-GRPO passes its gate on seed 1.
-
 | Step | 0 | 25 | 50 | 75 | 100 | 125 | 150 | 175 | 200 | 225 | 250 | 263 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Dive score | 210.7 | 220.3 | 243.0 | 248.7 | 276.7 | 258.7 | 281.3 | 273.3 | 274.7 | **283.3** | 278.7 | 270.0 |
 
 It took 88 minutes and stopped at step 263, because the 8 episodes of a prompt averaged fewer than 2 distinct first answers over the last 25 steps.
 
+## Seed 2
+
+| | Base | RFT round 2 | RFT fused (step 0) | GRPO (step 275) |
+|---|---|---|---|---|
+| Dive score | 93.3 | 191.7 | 185.7 | **298.7** |
+| Score on try 1 only (per prompt) | 12.8 | 22.4 | 22.1 | 24.4 |
+| Deep Cut or better | 0.0% | 2.9% | 2.9% | 15.2% |
+| Rare | 1.9% | 23.8% | 21.9% | 37.1% |
+| Low tier locked in | 85.7% | 51.4% | 52.4% | 30.5% |
+| Nothing accepted | 12.4% | 21.9% | 22.9% | 17.1% |
+| Mean tries | 1.55 | 2.10 | 2.12 | 2.35 |
+
+| Step | 0 | 25 | 50 | 75 | 100 | 125 | 150 | 175 | 200 | 225 | 250 | 275 | 300 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Dive score | 185.7 | 196.0 | 231.7 | 257.0 | 258.0 | 259.3 | 262.7 | 269.0 | 275.7 | 286.3 | 297.7 | **298.7** | 284.3 |
+
+It took 114 minutes and used all 300 steps.
+Validation was still rising until step 275, so a longer run might gain a little more on this seed.
+
 ## Indirect accepts
 
-**Validation:** none at any check of either seed, so every point above comes from an exact match.
+**Validation:** the three kept adapters have none, so all of their points come from exact matches.
+Across all 34 validation checks only two have any, seed 2 at steps 0 and 25, with one each.
 
 **Spot check (spec section 12).** Each seed plays 4 episodes per training prompt with the kept adapter at temperature 1.0.
 The stage fails if more than 5 of 50 sampled indirect accepts clearly name a different thing.
@@ -76,5 +105,6 @@ With the plural rule gone there are fewer than 50, so all of them are read.
 |---|---|---|
 | 0 | 9 of 2,441 | "Grand Tetons" to "Grand Teton" (4), "Garlic scapes" to "Garlic scape" (4), "Lamb's Quarter" to "Lamb's quarters" (1) |
 | 1 | 5 of 2,447 | "Stuffed Mushroom" to "Stuffed mushrooms" (4), "adrenal gland" to "Adrenal glands" (1) |
+| 2 | 15 of 2,441 | "Space westerns" to "Space Western" (4), "Stuffed shell" to "Stuffed shells" (4), "Voice Message" to "Voice messages" (2), and 5 single spelling fixes such as "Quake parrot" to "Quaker parrot" |
 
-Only "Grand Tetons" is arguable, since it can mean the range rather than the peak, so both seeds pass either way.
+Only "Grand Tetons" is arguable, since it can mean the range rather than the peak, so every seed passes either way.

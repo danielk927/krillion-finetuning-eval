@@ -1,0 +1,46 @@
+{
+ "stage": "grpo",
+ "seed": 2,
+ "step": 275,
+ "base_model": "mlx-community/Qwen3.5-4B-MLX-bf16",
+ "model": "runs/fused_rft_s2",
+ "adapter": "runs/grpo_s2/best_adapter",
+ "sha256": {
+  "runs/fused_rft_s2/model-00001-of-00002.safetensors": "4bb79cba106a0daa6906423d3bcf2ea7bac567f41864ccf9aecdcde746e88358",
+  "runs/fused_rft_s2/model-00002-of-00002.safetensors": "c72274776bf074dea0b8112f7e4283bac9c2e6a0afa78e61ab2468beb386cd38",
+  "runs/grpo_s2/best_adapter/adapters.safetensors": "e1bc50602699d7efaf162806324bf48338afae427a9eea687b1cf61fde35bc57"
+ },
+ "rft": {
+  "rounds": 2,
+  "episodes": 16,
+  "temperature": 1.0,
+  "min_points": 60,
+  "max_per_prompt": 3,
+  "lr": 1e-05,
+  "batch": 16,
+  "epochs": 2
+ },
+ "grpo": {
+  "prompts": 8,
+  "episodes": 8,
+  "temperature": 1.0,
+  "lr": 1e-06,
+  "kl_beta": 0.04,
+  "max_grad_norm": 1.0,
+  "micro_batch": 4,
+  "eval_every": 25,
+  "max_steps": 300
+ },
+ "lora": {
+  "rank": 16,
+  "scale": 20.0,
+  "num_layers": 16
+ },
+ "game": {
+  "tries": 5,
+  "decoding": "greedy",
+  "fuzzy_cutoff": 95,
+  "code_commit": "920031f"
+ },
+ "val_dive_score": 298.67
+}
