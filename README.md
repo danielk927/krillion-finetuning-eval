@@ -20,11 +20,14 @@ The final model is GRPO seed 2 (304.3); validation was also used to choose it, s
 ### Against frontier models
 
 The same 175 test prompts, played once by each model at medium reasoning effort, without tools or web search.
-The Gemini models are still running; details are in [results/benchmark.md](results/benchmark.md).
+Details are in [results/benchmark.md](results/benchmark.md).
 
 | Model | Test dive score |
 | --- | --- |
 | GPT-6.3 Astra | 481.6 |
+| Gemini Helium | 476.0 |
+| Gemini 4 Carbon | 463.8 |
+| Gemini 4 Neon | 459.2 |
 | Claude Opus 5.6 | 443.2 |
 | Claude Sonnet 5.6 | 440.2 |
 | GPT-6.2 Sol | 433.6 |

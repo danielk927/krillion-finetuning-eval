@@ -38,4 +38,4 @@ The plan for the test set, written before it was opened, and the result: 270.4 f
 ## `benchmark.md`
 
 Claude, GPT and Gemini models on the same test prompts, next to the base and the fine-tuned Qwen.
-GPT-6.3 Astra is best with 481.6; the Gemini runs are not finished yet.
+GPT-6.3 Astra (481.6) and Gemini Helium (476.0) are at the top; the fine-tuned Qwen scores 270.4.
