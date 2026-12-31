@@ -1,4 +1,6 @@
-from krillion.text import clean_output, normalize
+import pytest
+
+from krillion.text import clean_output, normalize, singulars
 
 
 def test_normalize_examples():
@@ -13,6 +15,33 @@ def test_normalize_examples():
 
 def test_normalize_keeps_lone_article():
     assert normalize("The") == "the"
+
+
+@pytest.mark.parametrize(
+    ("plural", "singular"),
+    [
+        ("spiders", "spider"),
+        ("sea lions", "sea lion"),
+        ("berries", "berry"),
+        ("cyclones", "cyclone"),
+        ("boxes", "box"),
+        ("quartzes", "quartz"),
+        ("churches", "church"),
+        ("dishes", "dish"),
+        ("potatoes", "potato"),
+    ],
+)
+def test_singulars(plural, singular):
+    assert singular in singulars(plural)
+
+
+@pytest.mark.parametrize("text", ["", "s", "spider", "chess"])
+def test_no_singulars(text):
+    assert singulars(text) == []
+
+
+def test_es_is_not_dropped_from_a_stem_that_takes_s():
+    assert singulars("cyclones") == ["cyclone"]
 
 
 def test_clean_output():

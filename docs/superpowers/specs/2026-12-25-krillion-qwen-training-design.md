@@ -113,7 +113,7 @@ The simulator is the single source of truth for scoring, used for training rewar
 1. Clean the raw model output identically for every model: take the first non-empty line, strip wrapping quotes and markdown, strip trailing punctuation, cap at 256 characters.
 2. Normalize: Unicode accent folding, lowercase, punctuation to spaces, collapse whitespace, drop a leading "the", "a" or "an".
 3. Exact match against the normalized answer set: accept.
-4. (Removed on 2026-12-30.) Singular/plural variants used to be accepted here. A spot check of GRPO failed (section 12) because of matches such as "Trolls" to the film "Troll", so a plural now has to pass step 5 like any other spelling difference.
+4. Plural of a listed singular ("Spiders" for "Spider", last word only): accept, because the user confirmed that the real game does this. The reverse (a singular for a listed plural) was accepted until 2026-12-30 and now has to pass step 5: how the real game treats it is unknown, and it caused most of the bad matches in a failed spot check (section 12), such as "King" for "Kings".
 5. Fuzzy match (character similarity ≥ 95, raised from 90 on 2026-12-29 after a failed spot-check (section 12), answers of 6+ characters): return a correction to the best match, without accepting.
 6. Otherwise: miss ("no echo").
 

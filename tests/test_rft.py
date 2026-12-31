@@ -1,4 +1,5 @@
-from krillion.game import Try
+from krillion.game import AnswerSet, Episode, Try
+from krillion.metrics import summarize
 from krillion.records import EpisodeRecord
 from krillion.rft import build_rft_examples
 
@@ -108,3 +109,11 @@ def test_retry_sampling_is_seeded_and_uses_other_episodes():
     assert all(e["messages"][0]["content"] in [r.states[1] for r in misses] for e in actual[1:])
     assert build_rft_examples(records, retries_per_target=0) == actual[:1]
     assert build_rft_examples([]) == []
+
+
+def test_a_plural_accepted_by_the_game_is_counted_and_trained_on():
+    episode = Episode("Name an arachnid", AnswerSet.from_rows([("Spider", "deepcut")]))
+    episode.submit("Spiders")
+    rec = EpisodeRecord("p", 0, episode.points, episode.tries, ["state"])
+    assert targets(build_rft_examples([rec])) == ["Spiders"]
+    assert summarize([rec])["variant_accept_share"] == 1.0

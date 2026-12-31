@@ -41,14 +41,27 @@ def test_exact(answers):
     )
 
 
-@pytest.mark.parametrize(
-    ("text", "answer"), [("Trolls", "Troll"), ("King", "Kings"), ("bonk", "bonks"), ("", "S")]
-)
-def test_plural_of_a_short_answer_is_a_miss(text, answer):
+def test_plural_of_a_listed_singular_is_accepted(answers):
+    m = answers.match("geysers")
+    assert (m.kind, m.how, m.answer, m.points) == ("accept", "variant", "Geyser", 85)
+
+
+def test_exact_beats_plural():
+    a = AnswerSet.from_rows([("Cats", "plankton"), ("Cat", "krillion")])
+    assert a.match("cats").points == 10
+
+
+def test_plural_highest_points_wins():
+    a = AnswerSet.from_rows([("Axe", "plankton"), ("Ax", "krillion")])
+    assert a.match("axes").points == 100
+
+
+@pytest.mark.parametrize(("text", "answer"), [("King", "Kings"), ("bonk", "bonks"), ("", "S")])
+def test_singular_of_a_short_listed_plural_is_a_miss(text, answer):
     assert AnswerSet.from_rows([(answer, "deepcut")]).match(text).kind == "miss"
 
 
-def test_plural_of_a_long_answer_is_a_correction():
+def test_singular_of_a_long_listed_plural_is_a_correction():
     m = AnswerSet.from_rows([("Voice messages", "rare")]).match("Voice message")
     assert (m.kind, m.answer) == ("correction", "Voice messages")
 
