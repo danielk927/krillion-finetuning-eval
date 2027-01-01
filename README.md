@@ -84,6 +84,8 @@ Evaluate the fused model and GRPO adapter on validation and write the episode re
 uv run python scripts/evaluate.py --model runs/fused_rft_sS --adapter runs/grpo_sS/best_adapter --split val --out runs/grpo_sS_eval/val.jsonl
 ```
 
+Add `--no-repeat` to replace answers the game already rejected, which is how the final model is played (about a minute).
+
 ## Design
 
 See `docs/superpowers/specs/2026-12-25-krillion-qwen-training-design.md`.

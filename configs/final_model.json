@@ -39,8 +39,10 @@
  "game": {
   "tries": 5,
   "decoding": "greedy",
+  "no_repeat": true,
   "fuzzy_cutoff": 95,
   "code_commit": "eb01bfb"
  },
- "val_dive_score": 304.33
+ "val_dive_score": 304.33,
+ "val_dive_score_no_repeat": 319.0
 }

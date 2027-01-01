@@ -13,7 +13,7 @@ Run `uv sync` (Python 3.12). Tests need no data, model or network.
 - **Test:** `uv run pytest -q` (one file: `uv run pytest -q tests/test_game.py`)
 - **Lint:** `uv run ruff check .`
 - **Data:** `uv run python scripts/build_dataset.py`, then `uv run python scripts/make_splits.py`. The first needs cached wordanswer.today pages (default `~/Documents/krillion-model/data/raw`, override with `--wordanswer-src`) and crawls krillionanswersguide.com at one request per second for anything not cached.
-- **Evaluate:** `uv run python scripts/evaluate.py --model "$(cat configs/base_model.txt)" --split val --out runs/<name>/val.jsonl` (optional `--adapter DIR`, `--temp T`; overwrites `--out`)
+- **Evaluate:** `uv run python scripts/evaluate.py --model "$(cat configs/base_model.txt)" --split val --out runs/<name>/val.jsonl` (optional `--adapter DIR`, `--temp T`, `--no-repeat`; overwrites `--out`). The final model is played with `--no-repeat`; results before 2027-01-01, including the test set and benchmark, are without it.
 - **Benchmark other models:** `uv run python scripts/benchmark.py --limit 4` for a quick check on validation, then `--split test`. The models are in `configs/benchmark.json`; they run through the signed-in `claude`, `codex` and `agy` apps and use the owner's subscription limits. Finished models in `runs/bench/` are not played again, and an interrupted run continues.
 - **Training check:** `uv run python scripts/spike.py --model "$(cat configs/base_model.txt)"` (13.3 GB peak on a 24 GB M5; discards the weights)
 

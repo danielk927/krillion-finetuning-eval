@@ -39,6 +39,23 @@ The recipe's expected score is better described by the mean, 293.9, than by the 
 - **Training rule:** GRPO was trained while plurals counted as misses, and was scored again after the rule changed (see `grpo.md`).
 - **Tries:** 5 tries stand in for the game's 25-second window.
 
+## Blocking repeated answers (added 2027-01-01)
+
+The model often resubmits an answer the game has just rejected: 43 of the final model's 241 validation tries.
+With `--no-repeat`, `scripts/evaluate.py` replaces such an answer with the most common new one among 8 samples at temperature 1.0.
+The weights are unchanged, and training does not use it.
+
+| Validation | Without | With | Gain (95% interval) | Nothing accepted |
+|---|---|---|---|---|
+| Seed 0 | 295.7 | 296.0 | +0.3 (-15.0 to +14.0) | 10.5% to 9.5% |
+| Seed 1 | 281.7 | 301.7 | +20.0 (+4.0 to +40.3) | 16.2% to 11.4% |
+| Seed 2 (final model) | 304.3 | **319.0** | +14.7 (+4.0 to +28.7) | 16.2% to 11.4% |
+| Mean | 293.9 | 305.6 | +11.7 (+5.2 to +19.2) | |
+
+The final model is now played with it.
+The idea came from reading validation misses, so these gains may be somewhat optimistic.
+It has not been played on the test set: the results below and in `benchmark.md` are without it.
+
 ## Test result
 
 On the test set the final model scores 270.4, against 96.6 for the base model (see `test.md`).
