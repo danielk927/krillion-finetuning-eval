@@ -1,5 +1,7 @@
 """The model side of play: the policy interface and the MLX implementation."""
 
+import re
+from collections import Counter
 from contextlib import closing
 from dataclasses import dataclass
 from os.path import commonprefix
@@ -10,6 +12,11 @@ from mlx_lm import load
 from mlx_lm.generate import BatchGenerator
 from mlx_lm.models.cache import make_prompt_cache
 from mlx_lm.sample_utils import make_sampler
+
+from krillion.text import clean_output, normalize
+
+REPEAT_SAMPLES = 8
+_REJECTED = re.compile(r'^Try \d+: "(.*)" - no echo\.$', re.MULTILINE)
 
 
 class Policy(Protocol):
@@ -104,3 +111,28 @@ class MLXPolicy:
 
     def answer(self, states: list[str]) -> list[str]:
         return [g.text for g in self.generate(states)]
+
+
+class NoRepeatPolicy:
+    """Replaces an answer the game already rejected with the most common untried sample.
+
+    For evaluation only: training must see what the model itself answers.
+    """
+
+    def __init__(self, policy: Policy, sampler: Policy):
+        self.policy = policy
+        self.sampler = sampler
+
+    def answer(self, states: list[str]) -> list[str]:
+        answers = self.policy.answer(states)
+        rejected = [{normalize(a) for a in _REJECTED.findall(s)} for s in states]
+        repeats = [i for i, a in enumerate(answers) if normalize(clean_output(a)) in rejected[i]]
+        again = [states[i] for i in repeats for _ in range(REPEAT_SAMPLES)]
+        samples = iter(self.sampler.answer(again))
+        for i in repeats:
+            own = [clean_output(next(samples)) for _ in range(REPEAT_SAMPLES)]
+            untried = [a for a in own if normalize(a) and normalize(a) not in rejected[i]]
+            if untried:
+                [(best, _)] = Counter(map(normalize, untried)).most_common(1)
+                answers[i] = next(a for a in untried if normalize(a) == best)
+        return answers
