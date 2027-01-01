@@ -56,6 +56,17 @@ The final model is now played with it.
 The idea came from reading validation misses, so these gains may be somewhat optimistic.
 It has not been played on the test set: the results below and in `benchmark.md` are without it.
 
+## Headroom left (measured 2027-01-01)
+
+For each validation prompt, the final model wrote 16 first answers at temperature 1.0, and the answer key picked the best one.
+This cannot be done in play; it separates choosing badly from not knowing.
+
+| Validation | Final model, 5 tries | Best of 16 first answers |
+|---|---|---|
+| Dive score | 304.3 | 412.0 |
+| 60 points or more | 53.3% | 80.0% |
+| Nothing accepted | 16.2% | 14.3% |
+
 ## Test result
 
 On the test set the final model scores 270.4, against 96.6 for the base model (see `test.md`).
